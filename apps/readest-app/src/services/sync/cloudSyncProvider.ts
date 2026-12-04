@@ -18,6 +18,20 @@ import type { FileSyncBackendKind } from '@/services/sync/file/providerRegistry'
  */
 export type CloudSyncProviderKind = 'readest' | FileSyncBackendKind;
 
+/**
+ * Build-time allowlist for third-party cloud sync providers (comma-separated
+ * FileSyncBackendKind list in NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS). Unset means
+ * all backends supported by the current platform remain visible.
+ */
+export const isCloudProviderEnabledInBuild = (kind: FileSyncBackendKind): boolean => {
+  const configured = process.env['NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS']?.trim();
+  if (!configured) return true;
+  return configured
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .includes(kind);
+};
+
 /** Settings slice key for a third-party backend kind. */
 export const settingsKeyForBackend = (
   kind: FileSyncBackendKind,

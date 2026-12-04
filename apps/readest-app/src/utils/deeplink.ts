@@ -33,8 +33,8 @@ const parseReadestUrl = (
 
   let segments: string[];
 
-  if (parsed.protocol === 'readest:') {
-    // readest:// URLs park their first path segment in `host`, not pathname.
+  if (parsed.protocol === 'luminaread:' || parsed.protocol === 'readest:') {
+    // luminaread:// and readest:// URLs park their first path segment in `host`.
     segments = [parsed.host, ...parsed.pathname.split('/')].filter(Boolean);
   } else if (
     allowWebHost &&
@@ -153,7 +153,10 @@ export const parseDeviceLinkDeepLink = (url: string): { code: string } | null =>
     return null;
   }
   const path = parsed.pathname.replace(/\/+$/, '');
-  const isAppLink = parsed.protocol === 'readest:' && parsed.host === 'link' && path === '';
+  const isAppLink =
+    (parsed.protocol === 'luminaread:' || parsed.protocol === 'readest:') &&
+    parsed.host === 'link' &&
+    path === '';
   const isWebLink =
     (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
     parsed.host === 'web.readest.com' &&

@@ -132,11 +132,13 @@ fn is_within_app_storage(file_path: &Path, roots: &[PathBuf]) -> bool {
     roots.iter().any(|root| file_path.starts_with(root))
 }
 
-/// A custom data location keeps every file beneath a folder named `Readest`,
-/// which the `**/Readest/**/*` fs capability already grants to the fs plugin.
-/// Match a whole path component so `Readest-agent.plist` stays foreign.
+/// A custom data location keeps every file beneath a folder named `LuminaRead`
+/// (or legacy `Readest`), which the `**/LuminaRead/**/*` fs capability grants.
+/// Match a whole path component so `LuminaRead-agent.plist` stays foreign.
 fn is_within_data_dir(file_path: &Path) -> bool {
-    file_path.components().any(|c| c.as_os_str() == "Readest")
+    file_path
+        .components()
+        .any(|c| c.as_os_str() == "LuminaRead" || c.as_os_str() == "Readest")
 }
 
 /// Refuse `..` before resolving, so neither traversal nor a symlink can carry

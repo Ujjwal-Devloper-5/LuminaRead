@@ -37,6 +37,8 @@ import { useLocalSendStore } from '@/store/localsendStore';
 import { CatalogManager } from '@/app/opds/components/CatalogManager';
 import { saveSysSettings } from '@/helpers/settings';
 import { isCloudSyncAllowed } from '@/utils/access';
+import { isCloudProviderEnabledInBuild } from '@/services/sync/cloudSyncProvider';
+import { isSupabaseConfigured } from '@/utils/supabaseConfig';
 import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import {
   getLocalSendAlias,
@@ -306,11 +308,13 @@ const IntegrationsPanel: React.FC = () => {
                   provider: _('WebDAV'),
                 })}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              {isSupabaseConfigured() && (
+                <li>
+                  {_(
+                    'App settings, reading statistics, and dictionaries still sync through your LuminaRead account while signed in.',
+                  )}
+                </li>
+              )}
             </Tips>
           </div>
         )}
@@ -336,11 +340,13 @@ const IntegrationsPanel: React.FC = () => {
                   provider: _('Google Drive'),
                 })}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              {isSupabaseConfigured() && (
+                <li>
+                  {_(
+                    'App settings, reading statistics, and dictionaries still sync through your LuminaRead account while signed in.',
+                  )}
+                </li>
+              )}
             </Tips>
           </div>
         )}
@@ -367,13 +373,13 @@ const IntegrationsPanel: React.FC = () => {
                 })}
               </li>
             }
-            {
+            {isSupabaseConfigured() && (
               <li>
                 {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
+                  'App settings, reading statistics, and dictionaries still sync through your LuminaRead account while signed in.',
                 )}
               </li>
-            }
+            )}
             {
               <li>
                 {_(
@@ -410,11 +416,13 @@ const IntegrationsPanel: React.FC = () => {
                   provider: _('OneDrive'),
                 })}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              {isSupabaseConfigured() && (
+                <li>
+                  {_(
+                    'App settings, reading statistics, and dictionaries still sync through your LuminaRead account while signed in.',
+                  )}
+                </li>
+              )}
             </Tips>
           </div>
         )}
@@ -440,11 +448,13 @@ const IntegrationsPanel: React.FC = () => {
                   provider: _('iCloud'),
                 })}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              {isSupabaseConfigured() && (
+                <li>
+                  {_(
+                    'App settings, reading statistics, and dictionaries still sync through your LuminaRead account while signed in.',
+                  )}
+                </li>
+              )}
             </Tips>
           </div>
         )}
@@ -684,7 +694,7 @@ const IntegrationsPanel: React.FC = () => {
           </button>
         </div>
         <p className='text-base-content/70 text-sm leading-relaxed'>
-          {_('Connect Readest to external services for sync, highlights, and catalogs.')}
+          {_('Connect LuminaRead to external services for sync, highlights, and catalogs.')}
         </p>
       </div>
 
@@ -778,108 +788,117 @@ const IntegrationsPanel: React.FC = () => {
             role='group'
             aria-label={_('Cloud sync providers')}
           >
-            <CloudProviderRow
-              icon={RiCloudFill}
-              title={_('Readest Cloud')}
-              status={readestStatus}
-              checked={!!user && readestEnabled}
-              canToggle={!!user}
-              onToggle={(next) => toggleCloudProvider('readest', next)}
-              onOpen={() => (user ? setSubPage('readest-cloud') : navigateToLogin(router))}
-              toggleLabel={_('Sync with Readest Cloud')}
-            />
+            {isSupabaseConfigured() && (
+              <CloudProviderRow
+                icon={RiCloudFill}
+                title={_('Readest Cloud')}
+                status={readestStatus}
+                checked={!!user && readestEnabled}
+                canToggle={!!user}
+                onToggle={(next) => toggleCloudProvider('readest', next)}
+                onOpen={() => (user ? setSubPage('readest-cloud') : navigateToLogin(router))}
+                toggleLabel={_('Sync with Readest Cloud')}
+              />
+            )}
             {/* Third-party providers are premium: every row carries the tier
                 badge; on a free plan the checkbox is disabled and opening a
                 row routes to the upgrade page instead of the config sub-page. */}
-            {(appService?.isDesktopApp ||
-              appService?.isAndroidApp ||
-              appService?.isIOSApp ||
-              // Web: only when a Web-type GIS client id is configured for this build.
-              (isWebAppPlatform() && !!getGoogleWebClientId())) && (
+            {isCloudProviderEnabledInBuild('gdrive') &&
+              (appService?.isDesktopApp ||
+                appService?.isAndroidApp ||
+                appService?.isIOSApp ||
+                // Web: only when a Web-type GIS client id is configured for this build.
+                (isWebAppPlatform() && !!getGoogleWebClientId())) && (
+                <CloudProviderRow
+                  icon={RiGoogleLine}
+                  title={_('Google Drive')}
+                  status={gdriveStatus}
+                  badge={premiumBadge}
+                  checked={!!settings.googleDrive?.enabled}
+                  canToggle={canToggleCloudProvider({
+                    isPremium: isCloudSyncPremium,
+                    isConfigured: gdriveConfigured,
+                    isEnabled: !!settings.googleDrive?.enabled,
+                  })}
+                  onToggle={(next) => toggleCloudProvider('gdrive', next)}
+                  onOpen={() => openPremiumProvider('gdrive')}
+                  toggleLabel={_('Sync with Google Drive')}
+                />
+              )}
+            {isCloudProviderEnabledInBuild('webdav') && (
               <CloudProviderRow
-                icon={RiGoogleLine}
-                title={_('Google Drive')}
-                status={gdriveStatus}
+                icon={RiCloudLine}
+                title={_('WebDAV')}
+                status={webdavStatus}
                 badge={premiumBadge}
-                checked={!!settings.googleDrive?.enabled}
+                checked={!!settings.webdav?.enabled}
                 canToggle={canToggleCloudProvider({
                   isPremium: isCloudSyncPremium,
-                  isConfigured: gdriveConfigured,
-                  isEnabled: !!settings.googleDrive?.enabled,
+                  isConfigured: webdavConfigured,
+                  isEnabled: !!settings.webdav?.enabled,
                 })}
-                onToggle={(next) => toggleCloudProvider('gdrive', next)}
-                onOpen={() => openPremiumProvider('gdrive')}
-                toggleLabel={_('Sync with Google Drive')}
+                onToggle={(next) => toggleCloudProvider('webdav', next)}
+                onOpen={() => openPremiumProvider('webdav')}
+                toggleLabel={_('Sync with WebDAV')}
               />
             )}
-            <CloudProviderRow
-              icon={RiCloudLine}
-              title={_('WebDAV')}
-              status={webdavStatus}
-              badge={premiumBadge}
-              checked={!!settings.webdav?.enabled}
-              canToggle={canToggleCloudProvider({
-                isPremium: isCloudSyncPremium,
-                isConfigured: webdavConfigured,
-                isEnabled: !!settings.webdav?.enabled,
-              })}
-              onToggle={(next) => toggleCloudProvider('webdav', next)}
-              onOpen={() => openPremiumProvider('webdav')}
-              toggleLabel={_('Sync with WebDAV')}
-            />
-            <CloudProviderRow
-              icon={RiDatabase2Line}
-              title={_('S3 Storage')}
-              status={s3Status}
-              badge={premiumBadge}
-              checked={!!settings.s3?.enabled}
-              canToggle={canToggleCloudProvider({
-                isPremium: isCloudSyncPremium,
-                isConfigured: s3Configured,
-                isEnabled: !!settings.s3?.enabled,
-              })}
-              onToggle={(next) => toggleCloudProvider('s3', next)}
-              onOpen={() => openPremiumProvider('s3')}
-              toggleLabel={_('Sync with S3')}
-            />
-            {(appService?.isDesktopApp ||
-              appService?.isAndroidApp ||
-              appService?.isIOSApp ||
-              // Web: only when a Web-type Microsoft client id is configured for this build.
-              (isWebAppPlatform() && !!getMicrosoftClientId())) && (
+            {isCloudProviderEnabledInBuild('s3') && (
               <CloudProviderRow
-                icon={RiMicrosoftLine}
-                title={_('OneDrive')}
-                status={onedriveStatus}
+                icon={RiDatabase2Line}
+                title={_('S3 Storage')}
+                status={s3Status}
                 badge={premiumBadge}
-                checked={!!settings.onedrive?.enabled}
+                checked={!!settings.s3?.enabled}
                 canToggle={canToggleCloudProvider({
                   isPremium: isCloudSyncPremium,
-                  isConfigured: onedriveConfigured,
-                  isEnabled: !!settings.onedrive?.enabled,
+                  isConfigured: s3Configured,
+                  isEnabled: !!settings.s3?.enabled,
                 })}
-                onToggle={(next) => toggleCloudProvider('onedrive', next)}
-                onOpen={() => openPremiumProvider('onedrive')}
-                toggleLabel={_('Sync with OneDrive')}
+                onToggle={(next) => toggleCloudProvider('s3', next)}
+                onOpen={() => openPremiumProvider('s3')}
+                toggleLabel={_('Sync with S3')}
               />
             )}
-            {(appService?.isIOSApp || appService?.isMacOSApp) && (
-              <CloudProviderRow
-                icon={RiAppleLine}
-                title={_('iCloud')}
-                status={icloudStatus}
-                badge={premiumBadge}
-                checked={!!settings.icloud?.enabled}
-                canToggle={canToggleCloudProvider({
-                  isPremium: isCloudSyncPremium,
-                  isConfigured: icloudAvailable,
-                  isEnabled: !!settings.icloud?.enabled,
-                })}
-                onToggle={(next) => toggleCloudProvider('icloud', next)}
-                onOpen={() => openPremiumProvider('icloud')}
-                toggleLabel={_('Sync with iCloud')}
-              />
-            )}
+            {isCloudProviderEnabledInBuild('onedrive') &&
+              (appService?.isDesktopApp ||
+                appService?.isAndroidApp ||
+                appService?.isIOSApp ||
+                // Web: only when a Web-type Microsoft client id is configured for this build.
+                (isWebAppPlatform() && !!getMicrosoftClientId())) && (
+                <CloudProviderRow
+                  icon={RiMicrosoftLine}
+                  title={_('OneDrive')}
+                  status={onedriveStatus}
+                  badge={premiumBadge}
+                  checked={!!settings.onedrive?.enabled}
+                  canToggle={canToggleCloudProvider({
+                    isPremium: isCloudSyncPremium,
+                    isConfigured: onedriveConfigured,
+                    isEnabled: !!settings.onedrive?.enabled,
+                  })}
+                  onToggle={(next) => toggleCloudProvider('onedrive', next)}
+                  onOpen={() => openPremiumProvider('onedrive')}
+                  toggleLabel={_('Sync with OneDrive')}
+                />
+              )}
+            {isCloudProviderEnabledInBuild('icloud') &&
+              (appService?.isIOSApp || appService?.isMacOSApp) && (
+                <CloudProviderRow
+                  icon={RiAppleLine}
+                  title={_('iCloud')}
+                  status={icloudStatus}
+                  badge={premiumBadge}
+                  checked={!!settings.icloud?.enabled}
+                  canToggle={canToggleCloudProvider({
+                    isPremium: isCloudSyncPremium,
+                    isConfigured: icloudAvailable,
+                    isEnabled: !!settings.icloud?.enabled,
+                  })}
+                  onToggle={(next) => toggleCloudProvider('icloud', next)}
+                  onOpen={() => openPremiumProvider('icloud')}
+                  toggleLabel={_('Sync with iCloud')}
+                />
+              )}
           </div>
         </div>
         {providers.length === 0 && (
@@ -890,11 +909,13 @@ const IntegrationsPanel: React.FC = () => {
                   'Library sync is off. Your books, progress, and annotations stay on this device.',
                 )}
               </li>
-              <li>
-                {_(
-                  'App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.',
-                )}
-              </li>
+              {isSupabaseConfigured() && (
+                <li>
+                  {_(
+                    'App settings, reading statistics, and dictionaries still sync through your LuminaRead account while signed in.',
+                  )}
+                </li>
+              )}
             </Tips>
           </div>
         )}

@@ -7,30 +7,28 @@ import Providers from '@/components/Providers';
 
 import '../styles/globals.css';
 
-const url = 'https://web.readest.com/';
-// What search results show for web.readest.com, so it names what people search
-// for. The installed apps set their own window titles, and the reader replaces
-// this with the book's title.
-const title = 'Readest Web — Free Online EPUB Reader';
+const url = process.env['NEXT_PUBLIC_APP_URL'] || 'https://github.com/Ujjwal-Devloper-5/LuminaRead';
+// What search results show for the web edition. The installed desktop & mobile
+// apps set their own window titles, and the reader replaces this with the book title.
+const title = 'LuminaRead — Personal Cloud Ebook Reader';
 const description =
-  'Read EPUB, PDF and other ebooks in your browser with Readest: free, no install, ' +
-  'with highlights, notes and read aloud. Syncs with the Readest apps.';
-const previewImage = 'https://cdn.readest.com/images/open_graph_preview_read_now.png';
+  'Read EPUB, PDF, and ebooks in your browser or desktop with LuminaRead: distraction-free reading, highlights, notes, read aloud, and Google Drive cloud sync.';
+const previewImage = '/icon.png';
 
 export const metadata: Metadata = {
   metadataBase: new URL(url),
   title: {
     default: title,
-    template: '%s | Readest',
+    template: '%s | LuminaRead',
   },
   description,
   generator: 'Next.js',
   manifest: '/manifest.json',
-  keywords: ['epub', 'pdf', 'ebook', 'reader', 'readest', 'pwa'],
+  keywords: ['epub', 'pdf', 'ebook', 'reader', 'luminaread', 'pwa'],
   authors: [
     {
-      name: 'readest',
-      url: 'https://github.com/readest/readest',
+      name: 'LuminaRead',
+      url: 'https://github.com/Ujjwal-Devloper-5/LuminaRead',
     },
   ],
   icons: {
@@ -39,7 +37,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: 'Readest',
+    title: 'LuminaRead',
     statusBarStyle: 'default',
   },
   openGraph: {
@@ -57,8 +55,6 @@ export const metadata: Metadata = {
   },
   other: {
     'apple-mobile-web-app-capable': 'yes',
-    'twitter:domain': 'web.readest.com',
-    'twitter:url': url,
   },
 };
 

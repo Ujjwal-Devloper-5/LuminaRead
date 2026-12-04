@@ -86,7 +86,7 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
 {% endif %}## {{ title }}
 **${_('Author')}**: {{ author }}
 
-**${_('Exported from Readest')}**: {{ exportDate | date('%Y-%m-%d') }}
+**${_('Exported from LuminaRead')}**: {{ exportDate | date('%Y-%m-%d') }}
 
 ---
 
@@ -359,7 +359,7 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
 
       // Add export date
       if (exportConfig.includeDate) {
-        lines.push(`**${_('Exported from Readest')}**: ${toDateKey(new Date())}`);
+        lines.push(`**${_('Exported from LuminaRead')}**: ${toDateKey(new Date())}`);
         lines.push('');
       }
 
@@ -525,13 +525,13 @@ const ExportMarkdownDialog: React.FC<ExportMarkdownDialogProps> = ({
           >
             <option value='markdown'>{_('Markdown')}</option>
             <option value='text'>{_('Plain Text')}</option>
-            <option value='json'>{_('JSON (Readest)')}</option>
+            <option value='json'>{_('JSON (LuminaRead)')}</option>
           </select>
         </div>
 
         {isJson && (
           <p className='text-base-content/70 text-xs'>
-            {_('A machine-readable file that Readest can import back into any book.')}
+            {_('A machine-readable file that LuminaRead can import back into any book.')}
           </p>
         )}
 

@@ -162,7 +162,7 @@ final class ShareViewController: UIViewController {
       "[ReadestShare] queued save for %@ group=%@ htmlFile=%@",
       url.absoluteString, group?.name ?? "<none>", htmlFile ?? "<none>")
 
-    if let target = buildTargetURL(scheme: "readest", host: "clip", inner: url) {
+    if let target = buildTargetURL(scheme: "luminaread", host: "clip", inner: url) {
       let opened = openViaResponderChain(target)
       NSLog("[ReadestShare] responder-chain launch=%@", opened ? "yes" : "no")
     }
@@ -186,9 +186,9 @@ final class ShareViewController: UIViewController {
         title: Self.textTitle(text)
       ))
     NSLog("[ReadestShare] queued text save %@ group=%@", textFile, group?.name ?? "<none>")
-    // `readest://clip/` carries no URL: it only wakes the app, which then
+    // `luminaread://clip/` carries no URL: it only wakes the app, which then
     // drains the queue.
-    if let target = URL(string: "readest://clip/") {
+    if let target = URL(string: "luminaread://clip/") {
       openViaResponderChain(target)
     }
     completeOnce()
@@ -408,7 +408,7 @@ private final class SaveOptionsViewController: UITableViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    title = NSLocalizedString("Save to Readest", comment: "Share extension title")
+    title = NSLocalizedString("Save to LuminaRead", comment: "Share extension title")
     // Both Cancel and Save are iOS system bar button items — UIKit
     // localizes them automatically for every language Apple ships, so
     // the extension doesn't carry its own .strings file for them.

@@ -132,14 +132,14 @@ describe('Readest Cloud destination', () => {
     expect(appService.writeFile).toHaveBeenCalledWith('book-data-outbox/a.mp3', 'Cache', body);
     expect(appService.uploadFileToCloud).toHaveBeenCalledWith(
       'book-data-outbox/a.mp3',
-      'Readest/Books/h/tts/a.mp3',
+      'LuminaRead/Books/h/tts/a.mp3',
       'Cache',
       expect.any(Function),
       'h',
     );
     expect(calls).toEqual([
       'writeFile:Cache:book-data-outbox/a.mp3',
-      'upload:book-data-outbox/a.mp3->Readest/Books/h/tts/a.mp3',
+      'upload:book-data-outbox/a.mp3->LuminaRead/Books/h/tts/a.mp3',
       'deleteFile:Cache:book-data-outbox/a.mp3',
     ]);
   });
@@ -159,7 +159,7 @@ describe('Readest Cloud destination', () => {
     await expect(
       cloud().write('h', 'tts', 'a.json', bytes('{}'), 'application/json'),
     ).rejects.toThrow('Network error');
-    expect(deleteCloudFileMock).toHaveBeenCalledWith('Readest/Books/h/tts/a.json');
+    expect(deleteCloudFileMock).toHaveBeenCalledWith('LuminaRead/Books/h/tts/a.json');
   });
 
   test('a successful upload deletes nothing in the cloud', async () => {
@@ -171,7 +171,7 @@ describe('Readest Cloud destination', () => {
     const out = await cloud().read('h', 'tts', 'a.mp3');
     expect(downloadFileMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        cfp: 'Readest/Books/h/tts/a.mp3',
+        cfp: 'LuminaRead/Books/h/tts/a.mp3',
         dst: '/Cache/book-data-inbox/a.mp3',
       }),
     );

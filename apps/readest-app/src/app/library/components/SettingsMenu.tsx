@@ -29,6 +29,8 @@ import { setAboutDialogVisible } from '@/components/AboutWindow';
 import { setMigrateDataDirDialogVisible } from '@/app/library/components/MigrateDataWindow';
 import { requestStoragePermission } from '@/utils/permission';
 import { saveSysSettings } from '@/helpers/settings';
+import { isSelfHosted } from '@/utils/access';
+import { isSupabaseConfigured } from '@/utils/supabaseConfig';
 import {
   getBiometricStatus,
   getBiometryLabelKey,
@@ -360,9 +362,9 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
             <MenuItem label={_('Sync Settings')} onClick={handleSyncSettings} />
           </ul>
         </MenuItem>
-      ) : (
+      ) : isSupabaseConfigured() ? (
         <MenuItem label={_('Sign In')} Icon={PiUserCircle} onClick={handleUserLogin}></MenuItem>
-      )}
+      ) : null}
 
       <MenuItem
         label={_('Cloud File Transfers')}
@@ -444,8 +446,8 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
               label={_('Set PIN…')}
               tooltip={
                 appService?.isMobileApp
-                  ? _('Require a PIN (and biometrics, if available) to open Readest')
-                  : _('Require a 4-digit PIN to open Readest')
+                  ? _('Require a PIN (and biometrics, if available) to open LuminaRead')
+                  : _('Require a 4-digit PIN to open LuminaRead')
               }
               onClick={() => openAppLockDialog('set')}
             />
@@ -475,11 +477,13 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
         </ul>
       </MenuItem>
       <hr aria-hidden='true' className='border-base-200 my-1' />
-      {user && userProfilePlan === 'free' && (
-        <MenuItem label={_('Upgrade to Readest Premium')} onClick={handleUpgrade} />
+      {!isSelfHosted() && user && userProfilePlan === 'free' && (
+        <MenuItem label={_('Upgrade to LuminaRead Premium')} onClick={handleUpgrade} />
       )}
-      {isWebAppPlatform() && <MenuItem label={_('Download Readest')} onClick={downloadReadest} />}
-      <MenuItem label={_('About Readest')} onClick={showAboutReadest} />
+      {isWebAppPlatform() && (
+        <MenuItem label={_('Download LuminaRead')} onClick={downloadReadest} />
+      )}
+      <MenuItem label={_('About LuminaRead')} onClick={showAboutReadest} />
     </Menu>
   );
 };

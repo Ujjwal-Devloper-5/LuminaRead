@@ -47,7 +47,9 @@ android {
                         ?.substringAfter("=")?.trim()?.trim('"', '\'')?.takeIf { it.isNotEmpty() }
                 }
             ?: ""
-        applicationId = "com.bilingify.readest"
+        applicationId = "com.luminaread.app"
+        resValue("string", "app_name", "LuminaRead")
+        resValue("string", "main_activity_title", "LuminaRead")
         minSdk = 26
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

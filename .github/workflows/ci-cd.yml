@@ -1,0 +1,493 @@
+name: LuminaRead CI/CD
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Test & Verify
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize git submodules
+        run: git submodule update --init --recursive
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Read app version
+        id: meta
+        run: |
+          version=$(node -p "require('./apps/readest-app/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Write build environment configuration
+        shell: bash
+        run: |
+          {
+            echo "NEXT_PUBLIC_SELF_HOSTED=true"
+            echo "NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS=${{ vars.NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS || 'gdrive' }}"
+            echo "NEXT_PUBLIC_SYNC_FOLDER_NAME=${{ vars.NEXT_PUBLIC_SYNC_FOLDER_NAME || 'LuminaRead' }}"
+            if [ -n "${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}" ]; then
+              echo "NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}"
+            fi
+            if [ -n "${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}" ]; then
+              echo "NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}"
+            fi
+          } > apps/readest-app/.env.local
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Setup vendor assets (pdfjs & simplecc)
+        run: pnpm --filter @readest/readest-app setup-vendors
+
+      - name: Sync Google OAuth schemes
+        run: pnpm --filter @readest/readest-app exec node scripts/sync-oauth-schemes.mjs
+
+      - name: TypeScript & Biome lint
+        run: pnpm --filter @readest/readest-app lint
+
+      - name: Run unit tests (Vitest)
+        run: pnpm --filter @readest/readest-app test:pr:web:unit
+
+      - name: Run browser extension tests
+        run: pnpm --filter @readest/readest-app test:extension
+
+      - name: Package browser extension
+        run: |
+          pnpm --filter @readest/send-to-readest-extension zip
+          mkdir -p "$RUNNER_TEMP/ext-artifact"
+          zip_file=$(find apps/readest-app/extensions/send-to-readest -maxdepth 3 -name "*.zip" | head -n 1)
+          if [ -n "$zip_file" ]; then
+            cp "$zip_file" "$RUNNER_TEMP/ext-artifact/LuminaRead_${{ steps.meta.outputs.version }}_browser-extension.zip"
+          fi
+
+      - name: Verify Next.js web and Tauri static builds
+        run: |
+          pnpm --filter @readest/readest-app build-web
+          pnpm --filter @readest/readest-app build
+
+      - name: Install Linux Tauri system libraries for Rust tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libclang-dev g++ libfontconfig-dev libgtk-3-dev libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+        with:
+          components: rustfmt
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          key: verify-linux-rust
+
+      - name: Verify Rust formatting and unit tests
+        run: |
+          cd apps/readest-app/src-tauri
+          cargo fmt --check
+          cargo test -p Readest --lib
+
+      - name: Upload browser extension artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumina-browser-extension
+          path: ${{ runner.temp }}/ext-artifact/*.zip
+          if-no-files-found: warn
+
+  build:
+    name: Build (${{ matrix.config.name }})
+    needs: verify
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: linux-x86_64
+            os: ubuntu-22.04
+            platform: linux
+            arch: x86_64
+            rust_target: x86_64-unknown-linux-gnu
+          - name: linux-aarch64
+            os: ubuntu-22.04-arm
+            platform: linux
+            arch: aarch64
+            rust_target: aarch64-unknown-linux-gnu
+          - name: macos-universal
+            os: macos-latest
+            platform: macos
+            arch: universal
+            rust_target: x86_64-apple-darwin,aarch64-apple-darwin
+          - name: windows-x64
+            os: windows-latest
+            platform: windows
+            arch: x64
+            rust_target: x86_64-pc-windows-msvc
+          - name: android-universal
+            os: ubuntu-latest
+            platform: android
+            arch: universal
+            rust_target: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+          - name: ios-arm64
+            os: macos-latest
+            platform: ios
+            arch: arm64
+            rust_target: aarch64-apple-ios
+
+    runs-on: ${{ matrix.config.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize git submodules
+        run: git submodule update --init --recursive
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Java 17 (Android)
+        if: matrix.config.platform == 'android'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - name: Setup Android SDK (Android)
+        if: matrix.config.platform == 'android'
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android NDK (Android)
+        if: matrix.config.platform == 'android'
+        run: sdkmanager "ndk;28.2.13676358"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Setup vendor assets (pdfjs & simplecc)
+        run: pnpm --filter @readest/readest-app setup-vendors
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
+        with:
+          targets: ${{ matrix.config.rust_target }}
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          key: build-${{ matrix.config.name }}
+
+      - name: Write LuminaRead build environment
+        shell: bash
+        run: |
+          {
+            echo "NEXT_PUBLIC_SELF_HOSTED=true"
+            echo "NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS=${{ vars.NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS || 'gdrive' }}"
+            echo "NEXT_PUBLIC_SYNC_FOLDER_NAME=${{ vars.NEXT_PUBLIC_SYNC_FOLDER_NAME || 'LuminaRead' }}"
+            if [ -n "${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}" ]; then
+              echo "NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}"
+            fi
+            if [ -n "${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}" ]; then
+              echo "NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}"
+            fi
+            if [ -n "${{ secrets.SENTRY_DSN }}" ]; then
+              echo "SENTRY_DSN=${{ secrets.SENTRY_DSN }}"
+            fi
+            if [ -n "${{ secrets.SENTRY_AUTH_TOKEN }}" ]; then
+              echo "SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}"
+            fi
+          } > apps/readest-app/.env.local
+
+      - name: Install Linux CEF build dependencies
+        if: matrix.config.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libclang-dev g++ libfontconfig-dev libgtk-3-dev libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev gir1.2-javascriptcoregtk-4.1 gir1.2-webkit2gtk-4.1 libappindicator3-dev librsvg2-dev patchelf xdg-utils libnss3 libpulse0 libspeechd2 libxkbcommon-x11-0 jq
+
+      - name: Install pinned CEF-enabled cargo-tauri CLI (Linux)
+        if: matrix.config.platform == 'linux'
+        run: |
+          set -euo pipefail
+          rev=6beeb209b5514f597a26f48b7a5b9fe4c59b5f12
+          marker="$HOME/.cargo/bin/.cargo-tauri-rev"
+          if [ -x "$HOME/.cargo/bin/cargo-tauri" ] && [ "$(cat "$marker" 2>/dev/null || true)" = "$rev" ]; then
+            echo "cargo-tauri at $rev already cached"
+            exit 0
+          fi
+          cargo install tauri-cli --git https://github.com/readest/tauri --rev "$rev" --locked --force
+          echo "$rev" > "$marker"
+
+      - name: Stage CEF AppImage runtime libraries (Linux)
+        if: matrix.config.platform == 'linux'
+        run: |
+          set -euo pipefail
+          nss_dir=$(dirname "$(ls /usr/lib/*-linux-gnu/nss/libsoftokn3.so)")
+          lib_dir=${nss_dir%/nss}
+          sudo cp -f --remove-destination "$nss_dir"/*.so "$lib_dir/"
+          conf=apps/readest-app/src-tauri/tauri.conf.json
+          jq --arg d "$lib_dir" '.bundle.linux.appimage.files += {
+              "/usr/lib/libspeechd.so.2": ($d + "/libspeechd.so.2"),
+              "/usr/lib/libxkbcommon-x11.so.0": ($d + "/libxkbcommon-x11.so.0")
+            }' "$conf" > "$conf.tmp" && mv "$conf.tmp" "$conf"
+
+      - name: Build Linux AppImage and .deb
+        if: matrix.config.platform == 'linux'
+        env:
+          TAURI_CEF_CARGO: '1'
+          STRACE_MODE: '0'
+          NODE_OPTIONS: '--max-old-space-size=8192'
+        run: |
+          set -euo pipefail
+          cd apps/readest-app
+          pnpm tauri build --bundles appimage,deb
+          lib=../../target/release/bundle/appimage/LuminaRead.AppDir/lib
+          for so in libsoftokn3.so libfreeblpriv3.so libnssckbi.so libsqlite3.so.0 \
+                    libpulse.so.0 libspeechd.so.2 libxkbcommon-x11.so.0; do
+            [ -e "$lib/$so" ] || { echo "::error::$so is missing from AppDir bundle"; exit 1; }
+          done
+          ls "$lib"/pulseaudio/libpulsecommon-*.so > /dev/null 2>&1 \
+            || { echo "::error::libpulsecommon is missing from AppDir bundle"; exit 1; }
+          grep -qx '+/pulseaudio' "$lib/lib.path" \
+            || { echo "::error::lib.path does not cover lib/pulseaudio"; exit 1; }
+          [ -e "${lib%/lib}/bin/00-no-userns-prompt.hook" ] \
+            || { echo "::error::00-no-userns-prompt.hook is missing from AppDir bundle"; exit 1; }
+
+          ver="${{ needs.verify.outputs.version }}"
+          out="$RUNNER_TEMP/release-assets"
+          mkdir -p "$out"
+          appimage=$(find ../../target/release/bundle/appimage -maxdepth 1 -name "*.AppImage" | head -n 1)
+          deb=$(find ../../target/release/bundle/deb -maxdepth 1 -name "*.deb" | head -n 1)
+          [ -f "$appimage" ] && cp "$appimage" "$out/LuminaRead_${ver}_linux_${{ matrix.config.arch }}.AppImage"
+          [ -f "$deb" ] && cp "$deb" "$out/LuminaRead_${ver}_linux_${{ matrix.config.arch }}.deb"
+
+      - name: Import macOS signing certificate (if configured)
+        if: matrix.config.platform == 'macos' && env.APPLE_CERTIFICATE != ''
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 16)
+          CERT_PATH="$RUNNER_TEMP/cert.p12"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security default-keychain -s "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -k "$KEYCHAIN_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+      - name: Build macOS Universal .dmg
+        if: matrix.config.platform == 'macos'
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NODE_OPTIONS: '--max-old-space-size=8192'
+        run: |
+          set -euo pipefail
+          cd apps/readest-app
+          pnpm tauri build --target universal-apple-darwin --bundles dmg,app
+          ver="${{ needs.verify.outputs.version }}"
+          out="$RUNNER_TEMP/release-assets"
+          mkdir -p "$out"
+          dmg=$(find ../../target/universal-apple-darwin/release/bundle/dmg -maxdepth 1 -name "*.dmg" | head -n 1)
+          if [ -f "$dmg" ]; then
+            cp "$dmg" "$out/LuminaRead_${ver}_macos_universal.dmg"
+          fi
+          app_dir="../../target/universal-apple-darwin/release/bundle/macos/LuminaRead.app"
+          if [ -d "$app_dir" ]; then
+            tar -czf "$out/LuminaRead_${ver}_macos_universal.app.tar.gz" -C "$(dirname "$app_dir")" "$(basename "$app_dir")"
+          fi
+
+      - name: Build Windows NSIS installer
+        if: matrix.config.platform == 'windows'
+        shell: bash
+        env:
+          NODE_OPTIONS: '--max-old-space-size=8192'
+        run: |
+          set -euo pipefail
+          cd apps/readest-app
+          pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
+          ver="${{ needs.verify.outputs.version }}"
+          out="$RUNNER_TEMP/release-assets"
+          mkdir -p "$out"
+          exe=$(find ../../target/x86_64-pc-windows-msvc/release/bundle/nsis -maxdepth 1 -name "*-setup.exe" | head -n 1)
+          [ -f "$exe" ] && cp "$exe" "$out/LuminaRead_${ver}_windows_x64-setup.exe"
+
+      - name: Build Android Universal APK
+        if: matrix.config.platform == 'android'
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd apps/readest-app
+          # Populate gitignored Android mipmap PNGs while preserving tracked adaptive monochrome XML
+          pnpm tauri icon ../../data/icons/luminaread-book.png --ios-color "#1d1e54"
+          git checkout -- src-tauri/gen/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+
+          if [ -n "$ANDROID_KEY_BASE64" ]; then
+            printf '%s' "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/keystore.jks"
+            printf "keyAlias=%s\npassword=%s\nstoreFile=%s/keystore.jks\n" \
+              "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD" "$RUNNER_TEMP" > src-tauri/gen/android/keystore.properties
+          else
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/keystore.jks" \
+              -alias luminaread -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass luminaread -keypass luminaread \
+              -dname "CN=LuminaRead,O=LuminaRead,C=US"
+            printf "keyAlias=luminaread\npassword=luminaread\nstoreFile=%s/keystore.jks\n" \
+              "$RUNNER_TEMP" > src-tauri/gen/android/keystore.properties
+          fi
+
+          pnpm tauri android build
+          ver="${{ needs.verify.outputs.version }}"
+          out="$RUNNER_TEMP/release-assets"
+          mkdir -p "$out"
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk/universal/release -maxdepth 1 -name "*.apk" | head -n 1)
+          [ -f "$apk" ] && cp "$apk" "$out/LuminaRead_${ver}_android_universal.apk"
+
+      - name: Build iOS / iPadOS IPA
+        if: matrix.config.platform == 'ios'
+        env:
+          NODE_OPTIONS: '--max-old-space-size=8192'
+        run: |
+          set -euo pipefail
+          cd apps/readest-app
+          node scripts/sync-oauth-schemes.mjs
+          pnpm build
+          pnpm upload-sourcemaps
+
+          xcodebuild \
+            -project src-tauri/gen/apple/Readest.xcodeproj \
+            -scheme Readest_iOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/LuminaRead.xcarchive" \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM=""
+
+          ver="${{ needs.verify.outputs.version }}"
+          out="$RUNNER_TEMP/release-assets"
+          mkdir -p "$out" "$RUNNER_TEMP/ipa/Payload"
+          app_bundle=$(find "$PWD/build/LuminaRead.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
+          [ -d "$app_bundle" ] || { echo "::error::No .app bundle found in xcarchive"; exit 1; }
+          cp -R "$app_bundle" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$out/LuminaRead_${ver}_ios_arm64_unsigned.ipa" Payload)
+
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumina-${{ matrix.config.name }}
+          path: ${{ runner.temp }}/release-assets/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [verify, build]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/release-bundle
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd "$RUNNER_TEMP/release-bundle"
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            tag="${{ github.ref_name }}"
+          else
+            tag="v${VERSION}"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -f "$tag" "$GITHUB_SHA"
+            git push -f origin "$tag"
+          fi
+
+          notes_file="$RUNNER_TEMP/release-notes.md"
+          sed 's/^          //' <<EOF > "$notes_file"
+          ## LuminaRead ${tag}
+
+          Verified and built automatically after all tests and checks passed.
+
+          ### Downloads
+          - **Linux (x86_64 / ARM64):** \`.AppImage\` (portable) or \`.deb\`
+          - **macOS (Universal Apple Silicon + Intel):** \`.dmg\` or \`.app.tar.gz\`
+          - **Windows (x64):** \`-setup.exe\`
+          - **Android (Universal):** \`.apk\`
+          - **iOS & iPadOS (arm64):** \`_unsigned.ipa\` (sideload via AltStore, SideStore, Sideloadly, or TrollStore)
+          - **Browser Extension:** \`_browser-extension.zip\`
+
+          See \`SHA256SUMS.txt\` for file checksums.
+          EOF
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$RUNNER_TEMP/release-bundle/"* --clobber
+            gh release edit "$tag" --title "LuminaRead ${tag}" --notes-file "$notes_file" --latest
+          else
+            gh release create "$tag" "$RUNNER_TEMP/release-bundle/"* \
+              --title "LuminaRead ${tag}" \
+              --notes-file "$notes_file" \
+              --latest
+          fi

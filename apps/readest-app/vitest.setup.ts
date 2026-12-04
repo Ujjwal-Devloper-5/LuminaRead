@@ -1,5 +1,87 @@
 // jsdom does not implement the CSS namespace; foliate-js TTS uses CSS.escape
 // (mark[name="…"] lookups). Provide the standard polyfill so those paths work.
+//
+// Node 25+ defines configurable `localStorage`/`sessionStorage` getters on
+// `globalThis` that return `undefined` without `--localstorage-file`, shadowing
+// jsdom's Storage objects. Rebind them to instances inheriting from
+// `Storage.prototype` so `vi.spyOn(Storage.prototype, ...)` intercepts calls.
+const memoryStorageStores = new WeakMap<object, Map<string, string>>();
+const getMemoryStore = (instance: object): Map<string, string> => {
+  let store = memoryStorageStores.get(instance);
+  if (!store) {
+    store = new Map();
+    memoryStorageStores.set(instance, store);
+  }
+  return store;
+};
+
+if (
+  typeof window !== 'undefined' &&
+  typeof Storage !== 'undefined' &&
+  Number(process.versions.node.split('.')[0]) >= 25
+) {
+  let patchedPrototype = false;
+  for (const key of ['localStorage', 'sessionStorage'] as const) {
+    const desc = Object.getOwnPropertyDescriptor(globalThis, key);
+    if (desc?.configurable && desc.get && !desc.value) {
+      if (!patchedPrototype) {
+        patchedPrototype = true;
+        const origGetItem = Storage.prototype.getItem;
+        const origSetItem = Storage.prototype.setItem;
+        const origRemoveItem = Storage.prototype.removeItem;
+        const origClear = Storage.prototype.clear;
+        const origKey = Storage.prototype.key;
+        const origLenDesc = Object.getOwnPropertyDescriptor(Storage.prototype, 'length');
+        Storage.prototype.getItem = function (this: Storage, k: string) {
+          if (memoryStorageStores.has(this)) return getMemoryStore(this).get(String(k)) ?? null;
+          return origGetItem.call(this, k);
+        };
+        Storage.prototype.setItem = function (this: Storage, k: string, v: string) {
+          if (memoryStorageStores.has(this)) {
+            getMemoryStore(this).set(String(k), String(v));
+            return;
+          }
+          origSetItem.call(this, k, v);
+        };
+        Storage.prototype.removeItem = function (this: Storage, k: string) {
+          if (memoryStorageStores.has(this)) {
+            getMemoryStore(this).delete(String(k));
+            return;
+          }
+          origRemoveItem.call(this, k);
+        };
+        Storage.prototype.clear = function (this: Storage) {
+          if (memoryStorageStores.has(this)) {
+            getMemoryStore(this).clear();
+            return;
+          }
+          origClear.call(this);
+        };
+        Storage.prototype.key = function (this: Storage, index: number) {
+          if (memoryStorageStores.has(this)) {
+            return Array.from(getMemoryStore(this).keys())[index] ?? null;
+          }
+          return origKey.call(this, index);
+        };
+        Object.defineProperty(Storage.prototype, 'length', {
+          configurable: true,
+          get(this: Storage) {
+            if (memoryStorageStores.has(this)) return getMemoryStore(this).size;
+            return origLenDesc?.get?.call(this) ?? 0;
+          },
+        });
+      }
+      const instance = Object.create(Storage.prototype) as Storage;
+      getMemoryStore(instance);
+      Object.defineProperty(globalThis, key, {
+        value: instance,
+        configurable: true,
+        writable: true,
+      });
+    }
+  }
+}
+
 const globalWithCSS = globalThis as { CSS?: { escape?: (value: string) => string } };
 if (!globalWithCSS.CSS) globalWithCSS.CSS = {};
 if (typeof globalWithCSS.CSS.escape !== 'function') {

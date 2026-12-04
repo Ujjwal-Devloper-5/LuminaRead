@@ -12,6 +12,8 @@ import {
 } from 'react';
 import { isAuthRetryableFetchError, User } from '@supabase/supabase-js';
 import { supabase } from '@/utils/supabase';
+import { isSupabaseConfigured } from '@/utils/supabaseConfig';
+import { isTelemetryConfigured } from '@/context/PHContext';
 import { claimGiftCards } from '@/libs/payment/gift/client';
 import { fetchSyncDevices, hasDeviceLimit } from '@/libs/syncDevices';
 import posthog from 'posthog-js';
@@ -44,6 +46,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signingOut = useRef(false);
 
   useEffect(() => {
+    if (!isSupabaseConfigured()) return;
     type Session = { access_token: string; refresh_token: string; user: User };
     // The SDK's latest report, so a device check that answers late can't
     // publish a session that has changed or ended since.
@@ -53,7 +56,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       localStorage.setItem('token', access_token);
       localStorage.setItem('refresh_token', refresh_token);
       localStorage.setItem('user', JSON.stringify(user));
-      posthog.identify(user.id);
+      if (isTelemetryConfigured()) posthog.identify(user.id);
       setToken(access_token);
       setUser(user);
     };
@@ -140,6 +143,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   // context value — without this, login/logout/refresh would be recreated on
   // every render and the memo would always invalidate.
   const refresh = useCallback(async () => {
+    if (!isSupabaseConfigured()) return false;
     try {
       const { data, error } = await supabase.auth.refreshSession();
       return !error && !!data.session;
@@ -174,6 +178,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem('user');
     setToken(null);
     setUser(null);
+    if (!isSupabaseConfigured()) {
+      localStorage.removeItem('refresh_token');
+      signingOut.current = false;
+      return;
+    }
     try {
       await supabase.auth.refreshSession();
     } catch {

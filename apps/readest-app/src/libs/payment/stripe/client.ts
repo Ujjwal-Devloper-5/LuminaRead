@@ -11,11 +11,20 @@ let stripePromise: Promise<StripeClient | null>;
 
 export const getStripe = () => {
   if (!stripePromise) {
-    const publishableKey =
+    const encodedKey =
       process.env.NODE_ENV === 'production'
         ? process.env['NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY_BASE64']
         : process.env['NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY_DEV_BASE64'];
-    stripePromise = loadStripe(atob(publishableKey!));
+    if (!encodedKey) {
+      stripePromise = Promise.resolve(null);
+    } else {
+      try {
+        const decoded = atob(encodedKey);
+        stripePromise = decoded ? loadStripe(decoded) : Promise.resolve(null);
+      } catch {
+        stripePromise = Promise.resolve(null);
+      }
+    }
   }
   return stripePromise;
 };
