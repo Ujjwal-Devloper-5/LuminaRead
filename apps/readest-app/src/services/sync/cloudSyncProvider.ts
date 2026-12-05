@@ -79,7 +79,7 @@ export const cloudProviderDisplayName = (kind: CloudSyncProviderKind): string =>
           ? 'OneDrive'
           : kind === 'icloud'
             ? 'iCloud'
-            : 'Readest Cloud';
+            : 'LuminaRead Cloud';
 
 /**
  * The third-party backends the user has switched on, in a STABLE order that

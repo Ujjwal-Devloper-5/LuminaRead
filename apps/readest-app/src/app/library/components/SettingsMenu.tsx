@@ -57,7 +57,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
   const { userProfilePlan, quotas } = useQuotaStats(true);
   const { handleLogout } = useUserActions();
   const { themeMode, setThemeMode } = useThemeStore();
-  const { settings, setSettingsDialogOpen } = useSettingsStore();
+  const { settings, setSettingsDialogOpen, setRequestedPanel } = useSettingsStore();
   const [isAlwaysOnTop, setIsAlwaysOnTop] = useState(settings.alwaysOnTop);
   const [isOpenLastBooks, setIsOpenLastBooks] = useState(settings.openLastBooks);
   const [isAutoImportBooksOnOpen, setIsAutoImportBooksOnOpen] = useState(
@@ -240,6 +240,12 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
     setSettingsDialogOpen(true);
   };
 
+  const openCloudSyncSettings = () => {
+    setIsDropdownOpen?.(false);
+    setRequestedPanel('Integrations');
+    setSettingsDialogOpen(true);
+  };
+
   const handleSetSavedBookCoverForLockScreen = async () => {
     if (!(await requestStoragePermission())) return;
 
@@ -362,9 +368,39 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
             <MenuItem label={_('Sync Settings')} onClick={handleSyncSettings} />
           </ul>
         </MenuItem>
-      ) : isSupabaseConfigured() ? (
-        <MenuItem label={_('Sign In')} Icon={PiUserCircle} onClick={handleUserLogin}></MenuItem>
-      ) : null}
+      ) : (
+        <>
+          {fileBackendCount > 0 && (
+            <MenuItem
+              label={syncStatus.label}
+              Icon={syncStatus.failed ? MdSyncProblem : MdSync}
+              iconClassName={syncStatus.syncing ? 'animate-reverse-spin' : ''}
+              description={
+                syncStatus.providers.length > 1
+                  ? _('Library sync via {{count}} providers', {
+                      count: syncStatus.providers.length,
+                    })
+                  : firstProviderName
+              }
+              onClick={handleSyncLibrary}
+            />
+          )}
+          {isSupabaseConfigured() ? (
+            <MenuItem label={_('Sign In')} Icon={PiUserCircle} onClick={handleUserLogin} />
+          ) : (
+            <MenuItem
+              label={_('Cloud & Server Sync')}
+              Icon={PiUserCircle}
+              description={
+                fileBackendCount === 0
+                  ? _('Connect Google Drive, S3, WebDAV, or private server')
+                  : undefined
+              }
+              onClick={openCloudSyncSettings}
+            />
+          )}
+        </>
+      )}
 
       <MenuItem
         label={_('Cloud File Transfers')}

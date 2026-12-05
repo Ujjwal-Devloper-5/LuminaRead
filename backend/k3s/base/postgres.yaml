@@ -1,0 +1,122 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: luminaread
+  labels:
+    app: db
+    app.kubernetes.io/part-of: luminaread
+spec:
+  serviceName: db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+        app.kubernetes.io/part-of: luminaread
+    spec:
+      containers:
+        - name: postgres
+          image: supabase/postgres:15.8.1.085
+          args:
+            - postgres
+            - -c
+            - config_file=/etc/postgresql/postgresql.conf
+            - -c
+            - log_min_messages=fatal
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_HOST
+              value: /var/run/postgresql
+            - name: PGPORT
+              value: "5432"
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: PGDATABASE
+              value: postgres
+            - name: POSTGRES_DB
+              value: postgres
+            - name: JWT_EXP
+              value: "3600"
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: luminaread-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: luminaread-secrets
+                  key: POSTGRES_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: luminaread-secrets
+                  key: JWT_SECRET
+          volumeMounts:
+            - name: db-data
+              mountPath: /var/lib/postgresql/data
+            - name: db-config
+              mountPath: /etc/postgresql-custom
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d/init-scripts/99-roles.sql
+              subPath: 99-roles.sql
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d/init-scripts/99-jwt.sql
+              subPath: 99-jwt.sql
+            - name: db-init
+              mountPath: /docker-entrypoint-initdb.d/init-scripts/100-schema.sql
+              subPath: 100-schema.sql
+            - name: db-init
+              mountPath: /opt/luminaread/enable-invite-only.sql
+              subPath: enable-invite-only.sql
+            - name: db-migrations
+              mountPath: /readest-migrations
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "supabase_admin", "-d", "postgres"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "supabase_admin", "-d", "postgres"]
+            initialDelaySeconds: 45
+            periodSeconds: 20
+      volumes:
+        - name: db-config
+          emptyDir: {}
+        - name: db-init
+          configMap:
+            name: luminaread-db-init
+        - name: db-migrations
+          configMap:
+            name: luminaread-db-migrations
+  volumeClaimTemplates:
+    - metadata:
+        name: db-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: luminaread
+  labels:
+    app: db
+    app.kubernetes.io/part-of: luminaread
+spec:
+  selector:
+    app: db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432

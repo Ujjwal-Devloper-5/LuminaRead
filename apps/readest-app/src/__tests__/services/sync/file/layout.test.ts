@@ -7,6 +7,8 @@ import {
   buildLibraryPath,
   buildBookFilePath,
   buildBookCoverPath,
+  buildSettingsPath,
+  buildStatsPath,
   ancestorsOf,
   normalizeRoot,
 } from '@/services/sync/file/layout';
@@ -30,6 +32,8 @@ describe('sync layout (frozen)', () => {
     expect(buildBookConfigPath('/', 'h1')).toBe('/Readest/books/h1/config.json');
     expect(buildBookCoverPath('/', 'h1')).toBe('/Readest/books/h1/cover.png');
     expect(buildLibraryPath('/')).toBe('/Readest/library.json');
+    expect(buildSettingsPath('/')).toBe('/Readest/settings.json');
+    expect(buildStatsPath('/')).toBe('/Readest/stats.json');
   });
 
   test('book file path uses safe title + ext inside the hash dir', () => {

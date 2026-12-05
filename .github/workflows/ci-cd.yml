@@ -14,6 +14,7 @@ concurrency:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   verify:
@@ -47,18 +48,16 @@ jobs:
 
       - name: Write build environment configuration
         shell: bash
-        run: |
-          {
-            echo "NEXT_PUBLIC_SELF_HOSTED=true"
-            echo "NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS=${{ vars.NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS || 'gdrive' }}"
-            echo "NEXT_PUBLIC_SYNC_FOLDER_NAME=${{ vars.NEXT_PUBLIC_SYNC_FOLDER_NAME || 'LuminaRead' }}"
-            if [ -n "${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}" ]; then
-              echo "NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}"
-            fi
-            if [ -n "${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}" ]; then
-              echo "NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}"
-            fi
-          } > apps/readest-app/.env.local
+        env:
+          NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS: ${{ vars.NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS }}
+          NEXT_PUBLIC_SYNC_FOLDER_NAME: ${{ vars.NEXT_PUBLIC_SYNC_FOLDER_NAME }}
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+          NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+          NEXT_PUBLIC_MICROSOFT_CLIENT_ID: ${{ vars.NEXT_PUBLIC_MICROSOFT_CLIENT_ID || secrets.NEXT_PUBLIC_MICROSOFT_CLIENT_ID }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL || secrets.NEXT_PUBLIC_API_BASE_URL }}
+        run: bash scripts/write-ci-env.sh
 
       - name: Install workspace dependencies
         run: pnpm install --frozen-lockfile --prefer-offline
@@ -217,24 +216,20 @@ jobs:
 
       - name: Write LuminaRead build environment
         shell: bash
+        env:
+          NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS: ${{ vars.NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS }}
+          NEXT_PUBLIC_SYNC_FOLDER_NAME: ${{ vars.NEXT_PUBLIC_SYNC_FOLDER_NAME }}
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+          NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+          NEXT_PUBLIC_MICROSOFT_CLIENT_ID: ${{ vars.NEXT_PUBLIC_MICROSOFT_CLIENT_ID || secrets.NEXT_PUBLIC_MICROSOFT_CLIENT_ID }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_API_BASE_URL: ${{ vars.NEXT_PUBLIC_API_BASE_URL || secrets.NEXT_PUBLIC_API_BASE_URL }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
-          {
-            echo "NEXT_PUBLIC_SELF_HOSTED=true"
-            echo "NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS=${{ vars.NEXT_PUBLIC_ENABLED_CLOUD_PROVIDERS || 'gdrive' }}"
-            echo "NEXT_PUBLIC_SYNC_FOLDER_NAME=${{ vars.NEXT_PUBLIC_SYNC_FOLDER_NAME || 'LuminaRead' }}"
-            if [ -n "${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}" ]; then
-              echo "NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}"
-            fi
-            if [ -n "${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}" ]; then
-              echo "NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID || secrets.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID }}"
-            fi
-            if [ -n "${{ secrets.SENTRY_DSN }}" ]; then
-              echo "SENTRY_DSN=${{ secrets.SENTRY_DSN }}"
-            fi
-            if [ -n "${{ secrets.SENTRY_AUTH_TOKEN }}" ]; then
-              echo "SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}"
-            fi
-          } > apps/readest-app/.env.local
+          bash scripts/write-ci-env.sh
+          pnpm --filter @readest/readest-app exec node scripts/sync-oauth-schemes.mjs
 
       - name: Install Linux CEF build dependencies
         if: matrix.config.platform == 'linux'
@@ -373,6 +368,7 @@ jobs:
           # Populate gitignored Android mipmap PNGs while preserving tracked customizations
           pnpm tauri icon ../../data/icons/luminaread-book.png --ios-color "#1d1e54"
           git checkout -- src-tauri/gen/android
+          node scripts/sync-oauth-schemes.mjs
 
           if [ -n "$ANDROID_KEY_BASE64" ]; then
             printf '%s' "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/keystore.jks"
@@ -506,3 +502,48 @@ jobs:
               --notes-file "$notes_file" \
               --latest
           fi
+
+  backend-image:
+    name: Build & Push Backend Image (GHCR)
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize git submodules
+        run: git submodule update --init --recursive
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute lowercase container image tags
+        id: image
+        run: |
+          owner=$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          version="${{ needs.verify.outputs.version }}"
+          echo "name=ghcr.io/${owner}/luminaread-server" >> "$GITHUB_OUTPUT"
+          echo "tags=ghcr.io/${owner}/luminaread-server:latest,ghcr.io/${owner}/luminaread-server:v${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build and push LuminaRead server image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          target: production-stage
+          push: true
+          tags: ${{ steps.image.outputs.tags }}
+          build-args: |
+            NEXT_PUBLIC_APP_PLATFORM=web
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -1,0 +1,20 @@
+# Optional Prometheus scrape annotations / ServiceMonitor configuration for
+# LuminaRead K3s backend pods (Kong, GoTrue, PostgREST, MinIO, Next.js server).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: luminaread-backend
+  namespace: luminaread
+  labels:
+    app.kubernetes.io/part-of: luminaread
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: luminaread
+  endpoints:
+    - port: metrics
+      interval: 30s
+      path: /metrics
+    - port: minio-metrics
+      interval: 30s
+      path: /minio/v2/metrics/cluster

@@ -23,6 +23,7 @@ import {
   RiBookShelfLine,
   RiAlertLine,
   RiInformationLine,
+  RiServerLine,
 } from 'react-icons/ri';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { useEnv } from '@/context/EnvContext';
@@ -67,6 +68,8 @@ import GoogleDriveForm from './integrations/GoogleDriveForm';
 import OneDriveForm from './integrations/OneDriveForm';
 import ICloudForm from './integrations/ICloudForm';
 import S3Form from './integrations/S3Form';
+import PrivateServerForm from './integrations/PrivateServerForm';
+import { getConnectedPrivateServerOrigin } from '@/services/privateServer';
 import { persistCloudProviderEnabled } from './integrations/cloudSync';
 import {
   canToggleCloudProvider,
@@ -99,6 +102,7 @@ type SubPage =
   | 'onedrive'
   | 'icloud'
   | 'readest-cloud'
+  | 'private-server'
   | 'readwise'
   | 'hardcover'
   | 'pagebound'
@@ -250,7 +254,8 @@ const IntegrationsPanel: React.FC = () => {
       requestedSubPage === 'opds' ||
       requestedSubPage === 'audiobookshelf' ||
       requestedSubPage === 'send' ||
-      requestedSubPage === 'localsend'
+      requestedSubPage === 'localsend' ||
+      requestedSubPage === 'private-server'
     ) {
       setSubPage(requestedSubPage);
     } else if (requestedSubPage === 'cloudsync') {
@@ -460,13 +465,29 @@ const IntegrationsPanel: React.FC = () => {
         )}
       </div>
     );
+  if (subPage === 'private-server')
+    return (
+      <div className='my-4 w-full'>
+        <SubPageHeader
+          parentLabel={_('Integrations')}
+          currentLabel={_('Self-Hosted Server')}
+          description={_(
+            'Connect your private invite-only LuminaRead backend, or leave empty to run standalone.',
+          )}
+          onBack={() => setSubPage(null)}
+        />
+        <PrivateServerForm onBack={() => setSubPage(null)} />
+      </div>
+    );
   if (subPage === 'readest-cloud')
     return (
       <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
-          currentLabel={_('Readest Cloud')}
-          description={_('Sync your library, reading progress, and highlights with Readest Cloud.')}
+          currentLabel={_('LuminaRead Cloud')}
+          description={_(
+            'Sync your library, reading progress, and highlights with LuminaRead Cloud.',
+          )}
           onBack={() => setSubPage(null)}
         />
         <BoxedList>
@@ -651,6 +672,8 @@ const IntegrationsPanel: React.FC = () => {
     planLoading: userProfilePlan === undefined,
     enabled: readestEnabled,
   });
+  const privateServerOrigin = getConnectedPrivateServerOrigin();
+  const privateServerHost = privateServerOrigin ? new URL(privateServerOrigin).host : null;
 
   const toggleCloudProvider = async (kind: CloudSyncProviderKind, next: boolean) => {
     await persistCloudProviderEnabled(envConfig, kind, next);
@@ -791,13 +814,13 @@ const IntegrationsPanel: React.FC = () => {
             {isSupabaseConfigured() && (
               <CloudProviderRow
                 icon={RiCloudFill}
-                title={_('Readest Cloud')}
+                title={_('LuminaRead Cloud')}
                 status={readestStatus}
                 checked={!!user && readestEnabled}
                 canToggle={!!user}
                 onToggle={(next) => toggleCloudProvider('readest', next)}
                 onOpen={() => (user ? setSubPage('readest-cloud') : navigateToLogin(router))}
-                toggleLabel={_('Sync with Readest Cloud')}
+                toggleLabel={_('Sync with LuminaRead Cloud')}
               />
             )}
             {/* Third-party providers are premium: every row carries the tier
@@ -899,6 +922,12 @@ const IntegrationsPanel: React.FC = () => {
                   toggleLabel={_('Sync with iCloud')}
                 />
               )}
+            <NavigationRow
+              icon={RiServerLine}
+              title={_('Self-Hosted Server')}
+              status={privateServerHost || _('Not connected')}
+              onClick={() => setSubPage('private-server')}
+            />
           </div>
         </div>
         {providers.length === 0 && (
@@ -939,7 +968,7 @@ const IntegrationsPanel: React.FC = () => {
             />
             <IntegrationRow
               icon={RiSendPlaneLine}
-              title={_('Send to Readest')}
+              title={_('Send to LuminaRead')}
               status={_('Email books to your library')}
               onClick={() => setSubPage('send')}
             />

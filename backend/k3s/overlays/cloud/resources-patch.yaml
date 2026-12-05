@@ -1,0 +1,54 @@
+# AWS EC2 / Azure VM single-node or small-cluster K3s sizing (~4-8 GiB host).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: luminaread
+spec:
+  template:
+    spec:
+      containers:
+        - name: postgres
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1500m
+              memory: 1Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minio
+  namespace: luminaread
+spec:
+  template:
+    spec:
+      containers:
+        - name: minio
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 768Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: luminaread-server
+  namespace: luminaread
+spec:
+  template:
+    spec:
+      containers:
+        - name: luminaread-server
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1500m
+              memory: 1Gi

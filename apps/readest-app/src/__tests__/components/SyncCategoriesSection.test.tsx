@@ -51,7 +51,7 @@ const renderSection = (userPlan: UserPlan = 'plus') =>
   render(<SyncCategoriesSection userPlan={userPlan} customizationPurchased={false} />);
 
 const accountSubtitle =
-  'Always synced via Readest Cloud while signed in; turning a category off keeps it on this device';
+  'Always synced via LuminaRead Cloud while signed in; turning a category off keeps it on this device';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -130,7 +130,7 @@ describe('SyncCategoriesSection', () => {
     } as never);
     renderSection();
     const fonts = row('Fonts').closest('li')!.textContent;
-    expect(fonts).toContain('Readest Cloud');
+    expect(fonts).toContain('LuminaRead Cloud');
     expect(fonts).not.toContain('WebDAV');
     expect(row('Books').closest('li')!.textContent).toContain('WebDAV');
 
@@ -152,11 +152,11 @@ describe('SyncCategoriesSection', () => {
     renderSection();
 
     expect(screen.getByText('Library & Media')).toBeTruthy();
-    expect(screen.getByText('Synced to Readest Cloud')).toBeTruthy();
+    expect(screen.getByText('Synced to LuminaRead Cloud')).toBeTruthy();
     expect(screen.getByText('Account & Preferences')).toBeTruthy();
     expect(screen.getByText(accountSubtitle)).toBeTruthy();
-    expect(row('Books').closest('li')!.textContent).toContain('Readest Cloud');
-    expect(row('Dictionaries').closest('li')!.textContent).not.toContain('Readest Cloud');
+    expect(row('Books').closest('li')!.textContent).toContain('LuminaRead Cloud');
+    expect(row('Dictionaries').closest('li')!.textContent).not.toContain('LuminaRead Cloud');
   });
 
   test('says Account & Preferences still sync via Readest Cloud with its library switch off', () => {
@@ -180,26 +180,26 @@ describe('SyncCategoriesSection', () => {
     } as never);
     renderSection();
 
-    expect(screen.getByText('Synced to Readest Cloud, Google Drive')).toBeTruthy();
+    expect(screen.getByText('Synced to LuminaRead Cloud, Google Drive')).toBeTruthy();
 
     const progressLi = row('Reading progress').closest('li')!.textContent;
-    expect(progressLi).toContain('Readest Cloud');
+    expect(progressLi).toContain('LuminaRead Cloud');
     expect(progressLi).toContain('Google Drive');
 
     const booksItem = row('Books').closest('li')!;
     const booksHeader = booksItem.querySelector('div > div')!.textContent;
-    expect(booksHeader).not.toContain('Readest Cloud');
+    expect(booksHeader).not.toContain('LuminaRead Cloud');
     expect(booksHeader).toContain('Google Drive');
     expect(booksItem.textContent).toContain(
-      'Readest Cloud sync is off; still synced via Google Drive',
+      'LuminaRead Cloud sync is off; still synced via Google Drive',
     );
 
     const bookDataLi = row('Book Data').closest('li')!.textContent;
-    expect(bookDataLi).not.toContain('Readest Cloud');
+    expect(bookDataLi).not.toContain('LuminaRead Cloud');
     expect(bookDataLi).not.toContain('Google Drive');
 
     const dictLi = row('Dictionaries').closest('li')!.textContent;
-    expect(dictLi).not.toContain('Readest Cloud');
+    expect(dictLi).not.toContain('LuminaRead Cloud');
     expect(dictLi).not.toContain('Google Drive');
   });
 
@@ -230,8 +230,8 @@ describe('SyncCategoriesSection', () => {
     expect(screen.getByText('Synced to WebDAV, Google Drive')).toBeTruthy();
     expect(row('Book Data').closest('li')!.textContent).toContain('WebDAV');
     expect(row('Book Data').closest('li')!.textContent).toContain('Google Drive');
-    expect(row('Book Data').closest('li')!.textContent).not.toContain('Readest Cloud');
-    expect(row('Dictionaries').closest('li')!.textContent).not.toContain('Readest Cloud');
+    expect(row('Book Data').closest('li')!.textContent).not.toContain('LuminaRead Cloud');
+    expect(row('Dictionaries').closest('li')!.textContent).not.toContain('LuminaRead Cloud');
   });
 
   test('shows Local only when no cloud sync provider is active and paused notice when third-party is paused', () => {
@@ -257,7 +257,7 @@ describe('SyncCategoriesSection', () => {
     renderSection('free');
 
     expect(
-      screen.getByText('Paused on Google Drive — upgrade or enable Readest Cloud to resume'),
+      screen.getByText('Paused on Google Drive — upgrade or enable LuminaRead Cloud to resume'),
     ).toBeTruthy();
     expect(row('Books').closest('li')!.textContent).toContain('Local only');
   });
@@ -269,10 +269,10 @@ describe('SyncCategoriesSection', () => {
     renderSection('free');
 
     expect(
-      screen.getByText('Synced to Readest Cloud; paused on Google Drive — upgrade to resume'),
+      screen.getByText('Synced to LuminaRead Cloud; paused on Google Drive — upgrade to resume'),
     ).toBeTruthy();
     const booksLi = row('Books').closest('li')!.textContent;
-    expect(booksLi).toContain('Readest Cloud');
+    expect(booksLi).toContain('LuminaRead Cloud');
     expect(booksLi).not.toContain('Google Drive');
   });
 });

@@ -43,6 +43,8 @@ export const SYNC_BOOK_TTS_DIR = 'tts';
 // `fonts/<contentId>/`. Also additive: older clients never read either.
 export const SYNC_FONTS_FILE = 'fonts.json';
 export const SYNC_FONTS_DIR = 'fonts';
+export const SYNC_SETTINGS_FILE = 'settings.json';
+export const SYNC_STATS_FILE = 'stats.json';
 
 /**
  * Normalise the user-entered rootPath so the rest of the code can rely on
@@ -93,6 +95,14 @@ export const buildLibraryPath = (rootPath: string): string =>
 /** Absolute path of the fonts.json index. */
 export const buildFontsIndexPath = (rootPath: string): string =>
   join(buildBasePath(rootPath), SYNC_FONTS_FILE);
+
+/** Absolute path of the shared settings.json snapshot. */
+export const buildSettingsPath = (rootPath: string): string =>
+  join(buildBasePath(rootPath), SYNC_SETTINGS_FILE);
+
+/** Absolute path of the shared stats.json snapshot. */
+export const buildStatsPath = (rootPath: string): string =>
+  join(buildBasePath(rootPath), SYNC_STATS_FILE);
 
 /** Absolute path of one font's directory, keyed by its contentId. */
 export const buildFontDirPath = (rootPath: string, contentId: string): string =>

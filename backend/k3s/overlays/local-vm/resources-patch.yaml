@@ -1,0 +1,108 @@
+# Lean resource budgets sized for a 3-4 GiB local KVM/K3s VM (~2 GiB total stack).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: luminaread
+spec:
+  template:
+    spec:
+      containers:
+        - name: postgres
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: minio
+  namespace: luminaread
+spec:
+  template:
+    spec:
+      containers:
+        - name: minio
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: luminaread-server
+  namespace: luminaread
+spec:
+  template:
+    spec:
+      containers:
+        - name: luminaread-server
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kong
+  namespace: luminaread
+spec:
+  template:
+    spec:
+      containers:
+        - name: kong
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gotrue
+  namespace: luminaread
+spec:
+  template:
+    spec:
+      containers:
+        - name: gotrue
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 128Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgrest
+  namespace: luminaread
+spec:
+  template:
+    spec:
+      containers:
+        - name: postgrest
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 128Mi

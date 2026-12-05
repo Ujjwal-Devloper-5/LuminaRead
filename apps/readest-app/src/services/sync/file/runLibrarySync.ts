@@ -26,8 +26,14 @@ import {
   type FileSyncBackendKind,
 } from '@/services/sync/file/providerRegistry';
 import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
-import { FileSyncEngine, type SyncLibraryResult } from '@/services/sync/file/engine';
+import {
+  FileSyncEngine,
+  type SyncLibraryResult,
+  type SyncStrategy,
+} from '@/services/sync/file/engine';
 import { downloadFont, syncFonts } from '@/services/sync/file/fonts';
+import { syncSettingsFile, syncStatsFile } from '@/services/sync/file/settingsAndStats';
+import type { FileSyncProvider } from '@/services/sync/file/provider';
 
 /**
  * Whether a backend's transport can work at all right now. Web Google Drive
@@ -142,14 +148,16 @@ const syncOneBackend = async (
   });
 
   recordLibraryPass(kind, result);
-  // Custom fonts ride the same pass (#7793); a font failure is not a library one.
-  if (ps?.syncFonts !== false) {
-    try {
-      const provider = await createFileSyncProvider(kind, useSettingsStore.getState().settings);
-      if (provider) await syncFonts(envConfig, provider, strategy);
-    } catch (e) {
-      console.warn('[cloudSync] font sync failed', kind, e);
-    }
+  const provider = await createFileSyncProvider(kind, useSettingsStore.getState().settings);
+  if (provider) {
+    await syncBackendExtras({
+      envConfig,
+      provider,
+      kind,
+      strategy,
+      deviceId,
+      syncFontsEnabled: ps?.syncFonts !== false,
+    });
   }
   if (!result.failures && !result.indexPushFailed) {
     const latest = useSettingsStore.getState().settings;
@@ -158,6 +166,45 @@ const syncOneBackend = async (
     await appService.saveSettings(next);
   }
   return result;
+};
+
+/**
+ * Sync non-book file stores (custom fonts, non-secret preferences, and reading
+ * stats) for an active cloud file backend. Runs isolated per step so an error
+ * in one category never aborts library or remaining passes.
+ */
+export const syncBackendExtras = async ({
+  envConfig,
+  provider,
+  kind,
+  strategy,
+  deviceId,
+  syncFontsEnabled = true,
+}: {
+  envConfig: EnvConfigType;
+  provider: FileSyncProvider;
+  kind: FileSyncBackendKind;
+  strategy: SyncStrategy;
+  deviceId?: string;
+  syncFontsEnabled?: boolean;
+}): Promise<void> => {
+  if (syncFontsEnabled) {
+    try {
+      await syncFonts(envConfig, provider, strategy);
+    } catch (e) {
+      console.warn('[cloudSync] font sync failed', kind, e);
+    }
+  }
+  try {
+    await syncSettingsFile(envConfig, provider, strategy, deviceId);
+  } catch (e) {
+    console.warn('[cloudSync] settings sync failed', kind, e);
+  }
+  try {
+    await syncStatsFile(envConfig, provider, strategy);
+  } catch (e) {
+    console.warn('[cloudSync] stats sync failed', kind, e);
+  }
 };
 
 /**

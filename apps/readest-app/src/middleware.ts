@@ -1,13 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const allowedOrigins = [
-  'https://web.readest.com',
-  'https://tauri.localhost',
-  'http://tauri.localhost',
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'tauri://localhost',
-];
+const toOrigin = (value?: string): string | null => {
+  if (!value) return null;
+  try {
+    return new URL(value.trim()).origin;
+  } catch {
+    return null;
+  }
+};
+
+const envAllowedOrigins = [
+  process.env['SITE_URL'],
+  process.env['API_BASE_URL'],
+  process.env['NEXT_PUBLIC_API_BASE_URL'],
+  ...(process.env['ALLOWED_ORIGINS']?.split(',') ?? []),
+]
+  .map((item) => toOrigin(item))
+  .filter((origin): origin is string => Boolean(origin));
+
+const allowedOrigins = Array.from(
+  new Set([
+    'https://web.readest.com',
+    'https://tauri.localhost',
+    'http://tauri.localhost',
+    'http://localhost:3000',
+    'http://localhost:3001',
+    'tauri://localhost',
+    ...envAllowedOrigins,
+  ]),
+);
 
 const corsOptions = {
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',

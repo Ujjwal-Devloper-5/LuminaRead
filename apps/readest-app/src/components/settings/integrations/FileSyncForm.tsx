@@ -11,7 +11,6 @@ import { useFileSyncStore } from '@/store/fileSyncStore';
 import { eventDispatcher } from '@/utils/event';
 import { formatSyncFailure } from '@/services/sync/file/syncResult';
 import { FileSyncEngine } from '@/services/sync/file/engine';
-import { syncFonts } from '@/services/sync/file/fonts';
 import { FileSyncError } from '@/services/sync/file/provider';
 import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
 import {
@@ -20,7 +19,11 @@ import {
 } from '@/services/sync/file/providerRegistry';
 import type { KOSyncStrategy } from '@/types/settings';
 import { BoxedList, SettingsRow, SettingsSelect, SettingsSwitchRow } from '../primitives';
-import { recordLibraryPass, recordLibraryPassFailure } from '@/services/sync/file/runLibrarySync';
+import {
+  recordLibraryPass,
+  recordLibraryPassFailure,
+  syncBackendExtras,
+} from '@/services/sync/file/runLibrarySync';
 
 /** The settings fields the shared sync controls read/write (WebDAV + Drive share these). */
 export interface FileSyncFormSettings {
@@ -169,12 +172,14 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       });
 
       recordLibraryPass(kind, result);
-      // Custom fonts ride the same pass (#7793); a font failure is not a library one.
-      if (stored.syncFonts !== false) {
-        await syncFonts(envConfig, provider, strategy).catch((e) =>
-          console.warn('[cloudSync] font sync failed', kind, e),
-        );
-      }
+      await syncBackendExtras({
+        envConfig,
+        provider,
+        kind,
+        strategy,
+        deviceId,
+        syncFontsEnabled: stored.syncFonts !== false,
+      });
       const failure = formatSyncFailure(result, _);
       setLastError(kind, failure);
       if (!failure) {

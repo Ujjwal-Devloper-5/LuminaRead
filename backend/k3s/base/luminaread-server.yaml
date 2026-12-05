@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: luminaread-server
+  namespace: luminaread
+  labels:
+    app: luminaread-server
+    app.kubernetes.io/part-of: luminaread
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: luminaread-server
+  template:
+    metadata:
+      labels:
+        app: luminaread-server
+        app.kubernetes.io/part-of: luminaread
+    spec:
+      containers:
+        - name: luminaread-server
+          image: ghcr.io/ujjwal-devloper-5/luminaread-server:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: luminaread-config
+            - configMapRef:
+                name: luminaread-public-override
+                optional: true
+          env:
+            - name: SUPABASE_ANON_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: luminaread-secrets
+                  key: ANON_KEY
+            - name: SUPABASE_ADMIN_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: luminaread-secrets
+                  key: SERVICE_ROLE_KEY
+            - name: S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: luminaread-secrets
+                  key: MINIO_ROOT_USER
+            - name: S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: luminaread-secrets
+                  key: MINIO_ROOT_PASSWORD
+          readinessProbe:
+            httpGet:
+              path: /api/server-info
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /api/server-info
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: luminaread-server
+  namespace: luminaread
+  labels:
+    app: luminaread-server
+    app.kubernetes.io/part-of: luminaread
+spec:
+  selector:
+    app: luminaread-server
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000

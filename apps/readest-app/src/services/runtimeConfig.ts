@@ -17,16 +17,51 @@ declare global {
 
 // Where /runtime-config.js saves the config it sets, for the next page load.
 export const RUNTIME_CONFIG_STORAGE_KEY = 'readest-runtime-config';
+// Explicit user opt-in config for connecting any installed binary (including Tauri)
+// to a private self-hosted LuminaRead backend.
+export const PRIVATE_SERVER_STORAGE_KEY = 'luminaread-private-server-config';
+
+const parseRuntimeConfigJson = (raw: string | null): ReadestRuntimeConfig | undefined => {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+    return parsed as ReadestRuntimeConfig;
+  } catch {
+    return undefined;
+  }
+};
+
+export const getSavedPrivateServerConfig = (): ReadestRuntimeConfig | undefined => {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    return parseRuntimeConfigJson(localStorage.getItem(PRIVATE_SERVER_STORAGE_KEY));
+  } catch {
+    return undefined;
+  }
+};
+
+export const savePrivateServerConfig = (config: ReadestRuntimeConfig | null): void => {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!config) {
+      localStorage.removeItem(PRIVATE_SERVER_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(PRIVATE_SERVER_STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // Ignore storage quota / private-browsing write failures
+  }
+};
 
 // On a cached page load a web build's chunks can run before /runtime-config.js,
 // and modules such as utils/supabase.ts read the config as they load. Until the
 // script has run, use the config the last load saved, not the build's defaults
-// (Readest Cloud).
+// (LuminaRead Cloud).
 const getSavedRuntimeConfig = (): ReadestRuntimeConfig | undefined => {
   if (process.env['NEXT_PUBLIC_APP_PLATFORM'] !== 'web') return undefined;
   try {
-    const saved = localStorage.getItem(RUNTIME_CONFIG_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : undefined;
+    return parseRuntimeConfigJson(localStorage.getItem(RUNTIME_CONFIG_STORAGE_KEY));
   } catch {
     return undefined;
   }
@@ -35,7 +70,7 @@ const getSavedRuntimeConfig = (): ReadestRuntimeConfig | undefined => {
 export const getRuntimeConfig = () =>
   typeof window === 'undefined'
     ? undefined
-    : (window.__READEST_RUNTIME_CONFIG ?? getSavedRuntimeConfig());
+    : (getSavedPrivateServerConfig() ?? window.__READEST_RUNTIME_CONFIG ?? getSavedRuntimeConfig());
 
 export const getServerRuntimeConfig = (): ReadestRuntimeConfig => ({
   // Browser runtime config should prefer a public Supabase URL when provided.

@@ -187,10 +187,10 @@ export function SyncCategoriesSection({
   const providers = getCloudSyncProviders(settings);
   const librarySubtitle = paused
     ? readestEnabled
-      ? _('Synced to Readest Cloud; paused on {{provider}} — upgrade to resume', {
+      ? _('Synced to LuminaRead Cloud; paused on {{provider}} — upgrade to resume', {
           provider: cloudProviderName,
         })
-      : _('Paused on {{provider}} — upgrade or enable Readest Cloud to resume', {
+      : _('Paused on {{provider}} — upgrade or enable LuminaRead Cloud to resume', {
           provider: cloudProviderName,
         })
     : providers.length > 0
@@ -221,7 +221,7 @@ export function SyncCategoriesSection({
           provider: cloudProvidersDisplayName(fileBackends),
         })
       : readestOffWithMirror
-        ? _('Readest Cloud sync is off; still synced via {{provider}}', {
+        ? _('LuminaRead Cloud sync is off; still synced via {{provider}}', {
             provider: cloudProvidersDisplayName(fileBackends),
           })
         : locked
@@ -307,7 +307,7 @@ export function SyncCategoriesSection({
           <h4 className='text-base-content text-sm font-semibold'>{_('Account & Preferences')}</h4>
           <p className='text-base-content/60 text-xs'>
             {_(
-              'Always synced via Readest Cloud while signed in; turning a category off keeps it on this device',
+              'Always synced via LuminaRead Cloud while signed in; turning a category off keeps it on this device',
             )}
           </p>
         </div>

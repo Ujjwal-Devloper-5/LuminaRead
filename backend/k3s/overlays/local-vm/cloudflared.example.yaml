@@ -1,0 +1,38 @@
+# Optional Cloudflare Tunnel pod so invited users on phones/tablets can reach
+# your local VM K3s cluster securely over HTTPS with zero open router ports.
+#
+# Usage:
+#   kubectl -n luminaread create secret generic cloudflared-token --from-literal=TUNNEL_TOKEN=<your-token>
+#   kubectl apply -f backend/k3s/overlays/local-vm/cloudflared.example.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudflared
+  namespace: luminaread
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cloudflared
+  template:
+    metadata:
+      labels:
+        app: cloudflared
+    spec:
+      containers:
+        - name: cloudflared
+          image: cloudflare/cloudflared:latest
+          args: ["tunnel", "--no-autoupdate", "run", "--token", "$(TUNNEL_TOKEN)"]
+          env:
+            - name: TUNNEL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: cloudflared-token
+                  key: TUNNEL_TOKEN
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

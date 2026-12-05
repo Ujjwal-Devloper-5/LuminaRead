@@ -1,0 +1,16 @@
+# Production TLS & unlimited upload body size annotations for cloud Ingress
+# (cert-manager Let's Encrypt + Nginx or Traefik). Replace `books.yourdomain.com`
+# via `deploy-k3s.sh` or edit the host before applying.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: luminaread-ingress
+  namespace: luminaread
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+spec:
+  tls:
+    - hosts:
+        - books.yourdomain.com
+      secretName: luminaread-tls

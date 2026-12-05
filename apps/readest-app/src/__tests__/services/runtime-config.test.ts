@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { GET } from '@/app/runtime-config.js/route';
-import { getRuntimeConfig } from '@/services/runtimeConfig';
+import { getRuntimeConfig, savePrivateServerConfig } from '@/services/runtimeConfig';
 
 // What a page load does with the script the route serves.
 const runConfigScript = async () => new Function(await GET().text())();
@@ -44,6 +44,26 @@ describe('runtime config on a cached page load', () => {
     );
     vi.stubEnv('NEXT_PUBLIC_APP_PLATFORM', 'tauri');
 
+    expect(getRuntimeConfig()).toBeUndefined();
+  });
+
+  test('explicitly saved private server config works on Tauri and wins over defaults', () => {
+    vi.stubEnv('NEXT_PUBLIC_APP_PLATFORM', 'tauri');
+    savePrivateServerConfig({
+      apiBaseUrl: 'https://lumina.private.test',
+      supabaseUrl: 'https://lumina.private.test',
+      supabaseAnonKey: 'anon-123',
+      selfHosted: true,
+    });
+
+    expect(getRuntimeConfig()).toEqual({
+      apiBaseUrl: 'https://lumina.private.test',
+      supabaseUrl: 'https://lumina.private.test',
+      supabaseAnonKey: 'anon-123',
+      selfHosted: true,
+    });
+
+    savePrivateServerConfig(null);
     expect(getRuntimeConfig()).toBeUndefined();
   });
 });

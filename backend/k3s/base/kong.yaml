@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kong
+  namespace: luminaread
+  labels:
+    app: kong
+    app.kubernetes.io/part-of: luminaread
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kong
+  template:
+    metadata:
+      labels:
+        app: kong
+        app.kubernetes.io/part-of: luminaread
+    spec:
+      containers:
+        - name: kong
+          image: kong:2.8.1
+          command: ["bash", "-c"]
+          args:
+            - sed -e "s|\$SUPABASE_ANON_KEY|${SUPABASE_ANON_KEY}|g" -e "s|\$SUPABASE_SERVICE_KEY|${SUPABASE_SERVICE_KEY}|g" /home/kong/temp.yml > /home/kong/kong.yml && exec /docker-entrypoint.sh kong docker-start
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: KONG_DATABASE
+              value: "off"
+            - name: KONG_DECLARATIVE_CONFIG
+              value: /home/kong/kong.yml
+            - name: KONG_DNS_ORDER
+              value: LAST,A,CNAME
+            - name: KONG_PLUGINS
+              value: request-transformer,cors,key-auth,acl,basic-auth
+            - name: SUPABASE_ANON_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: luminaread-secrets
+                  key: ANON_KEY
+            - name: SUPABASE_SERVICE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: luminaread-secrets
+                  key: SERVICE_ROLE_KEY
+          volumeMounts:
+            - name: kong-config
+              mountPath: /home/kong/temp.yml
+              subPath: kong.yml
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /auth/v1/health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: kong-config
+          configMap:
+            name: luminaread-kong-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kong
+  namespace: luminaread
+  labels:
+    app: kong
+    app.kubernetes.io/part-of: luminaread
+spec:
+  selector:
+    app: kong
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

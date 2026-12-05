@@ -144,7 +144,7 @@ const openDeepLink = async (type: string) => {
   const token = `${btoa('{"alg":"none"}')}.${btoa('{"sub":"user-1"}')}.sig`;
   const handler = mocks.onOpenUrl.mock.calls[0]![0];
   act(() =>
-    handler([`readest://auth-callback#access_token=${token}&refresh_token=r&type=${type}`]),
+    handler([`luminaread://auth-callback#access_token=${token}&refresh_token=r&type=${type}`]),
   );
   signIn();
   await waitFor(() => expect(mocks.checkSignInDeviceLimit).toHaveBeenCalledWith(token));
