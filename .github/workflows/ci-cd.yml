@@ -43,7 +43,7 @@ jobs:
       - name: Read app version
         id: meta
         run: |
-          version=$(node -p "require('./apps/readest-app/package.json').version")
+          version=$(node -p "require('./apps/luminaread-app/package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Write build environment configuration
@@ -63,33 +63,33 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Setup vendor assets (pdfjs & simplecc)
-        run: pnpm --filter @readest/readest-app setup-vendors
+        run: pnpm --filter @luminaread/app setup-vendors
 
       - name: Sync Google OAuth schemes
-        run: pnpm --filter @readest/readest-app exec node scripts/sync-oauth-schemes.mjs
+        run: pnpm --filter @luminaread/app exec node scripts/sync-oauth-schemes.mjs
 
       - name: TypeScript & Biome lint
-        run: pnpm --filter @readest/readest-app lint
+        run: pnpm --filter @luminaread/app lint
 
       - name: Run unit tests (Vitest)
-        run: pnpm --filter @readest/readest-app test:pr:web:unit
+        run: pnpm --filter @luminaread/app test:pr:web:unit
 
       - name: Run browser extension tests
-        run: pnpm --filter @readest/readest-app test:extension
+        run: pnpm --filter @luminaread/app test:extension
 
       - name: Package browser extension
         run: |
-          pnpm --filter @readest/send-to-readest-extension zip
+          pnpm --filter @luminaread/send-to-luminaread-extension zip
           mkdir -p "$RUNNER_TEMP/ext-artifact"
-          zip_file=$(find apps/readest-app/extensions/send-to-readest -maxdepth 3 -name "*.zip" | head -n 1)
+          zip_file=$(find apps/luminaread-app/extensions/send-to-luminaread -maxdepth 3 -name "*.zip" | head -n 1)
           if [ -n "$zip_file" ]; then
             cp "$zip_file" "$RUNNER_TEMP/ext-artifact/LuminaRead_${{ steps.meta.outputs.version }}_browser-extension.zip"
           fi
 
       - name: Verify Next.js web and Tauri static builds
         run: |
-          pnpm --filter @readest/readest-app build-web
-          pnpm --filter @readest/readest-app build
+          pnpm --filter @luminaread/app build-web
+          pnpm --filter @luminaread/app build
 
       - name: Install Linux Tauri system libraries for Rust tests
         run: |
@@ -108,9 +108,9 @@ jobs:
 
       - name: Verify Rust formatting and unit tests
         run: |
-          cd apps/readest-app/src-tauri
+          cd apps/luminaread-app/src-tauri
           cargo fmt --check
-          cargo test -p Readest --lib
+          cargo test -p LuminaRead --lib
 
       - name: Upload browser extension artifact
         if: github.event_name != 'pull_request'
@@ -202,7 +202,7 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Setup vendor assets (pdfjs & simplecc)
-        run: pnpm --filter @readest/readest-app setup-vendors
+        run: pnpm --filter @luminaread/app setup-vendors
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
@@ -229,7 +229,7 @@ jobs:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           bash scripts/write-ci-env.sh
-          pnpm --filter @readest/readest-app exec node scripts/sync-oauth-schemes.mjs
+          pnpm --filter @luminaread/app exec node scripts/sync-oauth-schemes.mjs
 
       - name: Install Linux CEF build dependencies
         if: matrix.config.platform == 'linux'
@@ -257,7 +257,7 @@ jobs:
           nss_dir=$(dirname "$(ls /usr/lib/*-linux-gnu/nss/libsoftokn3.so)")
           lib_dir=${nss_dir%/nss}
           sudo cp -f --remove-destination "$nss_dir"/*.so "$lib_dir/"
-          conf=apps/readest-app/src-tauri/tauri.conf.json
+          conf=apps/luminaread-app/src-tauri/tauri.conf.json
           jq --arg d "$lib_dir" '.bundle.linux.appimage.files += {
               "/usr/lib/libspeechd.so.2": ($d + "/libspeechd.so.2"),
               "/usr/lib/libxkbcommon-x11.so.0": ($d + "/libxkbcommon-x11.so.0")
@@ -271,7 +271,7 @@ jobs:
           NODE_OPTIONS: '--max-old-space-size=8192'
         run: |
           set -euo pipefail
-          cd apps/readest-app
+          cd apps/luminaread-app
           pnpm tauri build --bundles appimage,deb
           lib=../../target/release/bundle/appimage/LuminaRead.AppDir/lib
           for so in libsoftokn3.so libfreeblpriv3.so libnssckbi.so libsqlite3.so.0 \
@@ -324,7 +324,7 @@ jobs:
           [ -n "${APPLE_ID:-}" ] || unset APPLE_ID
           [ -n "${APPLE_PASSWORD:-}" ] || unset APPLE_PASSWORD
           [ -n "${APPLE_TEAM_ID:-}" ] || unset APPLE_TEAM_ID
-          cd apps/readest-app
+          cd apps/luminaread-app
           pnpm tauri build --target universal-apple-darwin --bundles dmg,app
           ver="${{ needs.verify.outputs.version }}"
           out="$RUNNER_TEMP/release-assets"
@@ -345,7 +345,7 @@ jobs:
           NODE_OPTIONS: '--max-old-space-size=8192'
         run: |
           set -euo pipefail
-          cd apps/readest-app
+          cd apps/luminaread-app
           pnpm tauri build --target x86_64-pc-windows-msvc --bundles nsis
           ver="${{ needs.verify.outputs.version }}"
           out="$RUNNER_TEMP/release-assets"
@@ -362,7 +362,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          cd apps/readest-app
+          cd apps/luminaread-app
           # Generate gitignored Gradle scaffold (gradlew, buildSrc, settings.gradle, proguard)
           pnpm tauri android init --skip-targets-install --ci
           # Populate gitignored Android mipmap PNGs while preserving tracked customizations
@@ -411,16 +411,16 @@ jobs:
           NODE_OPTIONS: '--max-old-space-size=8192'
         run: |
           set -euo pipefail
-          cd apps/readest-app
+          cd apps/luminaread-app
           node scripts/sync-oauth-schemes.mjs
-          # Generate base Readest_iOS/Info.plist via Tauri's default template first, then restore custom project.yml
+          # Generate base LuminaRead_iOS/Info.plist via Tauri's default template first, then restore custom project.yml
           cp src-tauri/gen/apple/project.yml "$RUNNER_TEMP/custom-project.yml"
           rm src-tauri/gen/apple/project.yml
           pnpm tauri ios init --skip-targets-install --ci
           cp "$RUNNER_TEMP/custom-project.yml" src-tauri/gen/apple/project.yml
           xcodegen generate --spec src-tauri/gen/apple/project.yml
           pnpm tauri icon ../../data/icons/luminaread-book.png --ios-color "#1d1e54"
-          git checkout -- src-tauri/gen/apple/ShareExtension src-tauri/gen/apple/ReadestWidget src-tauri/gen/apple/Readest_iOS src-tauri/gen/apple/project.yml
+          git checkout -- src-tauri/gen/apple/ShareExtension src-tauri/gen/apple/LuminaReadWidget src-tauri/gen/apple/LuminaRead_iOS src-tauri/gen/apple/project.yml
           node scripts/sync-oauth-schemes.mjs
           pnpm tauri ios build --no-sign --ci
 

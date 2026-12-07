@@ -76,7 +76,7 @@ spec:
               mountPath: /opt/luminaread/enable-invite-only.sql
               subPath: enable-invite-only.sql
             - name: db-migrations
-              mountPath: /readest-migrations
+              mountPath: /luminaread-migrations
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "supabase_admin", "-d", "postgres"]

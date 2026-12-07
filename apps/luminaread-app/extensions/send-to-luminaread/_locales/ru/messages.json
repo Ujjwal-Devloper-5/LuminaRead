@@ -1,0 +1,14 @@
+{
+  "app_name": {
+    "message": "Отправить в LuminaRead",
+    "description": "Extension name shown in the browser toolbar and the Chrome Web Store listing."
+  },
+  "app_description": {
+    "message": "Сохраняйте веб-страницы в библиотеке LuminaRead",
+    "description": "Short description shown in the Chrome Web Store listing."
+  },
+  "action_title": {
+    "message": "Отправить в LuminaRead",
+    "description": "Tooltip on the toolbar action button."
+  }
+}

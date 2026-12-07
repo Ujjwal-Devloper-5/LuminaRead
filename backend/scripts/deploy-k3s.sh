@@ -36,7 +36,7 @@ kubectl -n "$NS" create configmap luminaread-db-init \
 
 kubectl -n "$NS" create configmap luminaread-db-migrations \
   --from-file="${ROOT_DIR}/docker/volumes/db/migrations" \
-  --from-file=zz-readest-migrations.sh="${ROOT_DIR}/docker/volumes/db/apply-migrations.sh" \
+  --from-file=zz-luminaread-migrations.sh="${ROOT_DIR}/docker/volumes/db/apply-migrations.sh" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 kubectl -n "$NS" create configmap luminaread-kong-config \
@@ -62,7 +62,7 @@ echo "Waiting for Postgres..."
 kubectl -n "$NS" rollout status statefulset/db --timeout=180s
 
 echo "Applying database migrations + invite-only guard..."
-kubectl -n "$NS" exec statefulset/db -- env POSTGRES_HOST=/var/run/postgresql sh /readest-migrations/zz-readest-migrations.sh
+kubectl -n "$NS" exec statefulset/db -- env POSTGRES_HOST=/var/run/postgresql sh /luminaread-migrations/zz-luminaread-migrations.sh
 kubectl -n "$NS" exec statefulset/db -- psql -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f /opt/luminaread/enable-invite-only.sql
 
 echo "Waiting for remaining backend workloads..."

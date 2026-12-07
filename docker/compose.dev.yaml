@@ -18,7 +18,7 @@ services:
     volumes:
       - ../:/app
       - /app/node_modules
-      - /app/apps/readest-app/node_modules
-      - /app/apps/readest-app/public/vendor
-      - /app/apps/readest-app/.next
+      - /app/apps/luminaread-app/node_modules
+      - /app/apps/luminaread-app/public/vendor
+      - /app/apps/luminaread-app/.next
       - /app/packages/foliate-js/node_modules

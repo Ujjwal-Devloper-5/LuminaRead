@@ -1,0 +1,14 @@
+{
+  "app_name": {
+    "message": "__STRING_NOT_TRANSLATED__",
+    "description": "Extension name shown in the browser toolbar and the Chrome Web Store listing."
+  },
+  "app_description": {
+    "message": "__STRING_NOT_TRANSLATED__",
+    "description": "Short description shown in the Chrome Web Store listing."
+  },
+  "action_title": {
+    "message": "__STRING_NOT_TRANSLATED__",
+    "description": "Tooltip on the toolbar action button."
+  }
+}

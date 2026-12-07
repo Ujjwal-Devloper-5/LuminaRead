@@ -1,16 +1,5 @@
 {
-  description = "Readest development environment";
-
-  # Points `nix run`/`nix build` at the project's public Cachix cache so users
-  # do not compile the Rust/Tauri stack and webkitgtk from source. Nix ignores
-  # this for non-trusted users and otherwise prompts for consent, so the README
-  # also documents `cachix use readest` as the permanent opt-in.
-  nixConfig = {
-    extra-substituters = [ "https://readest.cachix.org" ];
-    extra-trusted-public-keys = [
-      "readest.cachix.org-1:KvKAePcZZCZB8ytFIAOGdgN3VRdmFHGRMHqMVckbt5c="
-    ];
-  };
+  description = "LuminaRead development environment";
 
   inputs = {
     self.submodules = true;
@@ -163,7 +152,7 @@
 
           devShells = {
             default = mkCommonShell {
-              name = "readest-dev";
+              name = "luminaread-dev";
             };
 
             android =
@@ -172,12 +161,12 @@
               in
               mkCommonShell
                 rec {
-                  name = "readest-android";
+                  name = "luminaread-android";
                   postInit = ''
-                    rm -rf apps/readest-app/src-tauri/gen/android
+                    rm -rf apps/luminaread-app/src-tauri/gen/android
                     pnpm tauri android init
-                    git checkout apps/readest-app/src-tauri/gen/android
-                    pnpm tauri icon ../../data/icons/readest-book.png
+                    git checkout apps/luminaread-app/src-tauri/gen/android
+                    pnpm tauri icon ../../data/icons/luminaread-book.png
       
                     if [ ! -d "$ANDROID_AVD_HOME/${name}.avd" ]; then
                         avdmanager create avd \
@@ -208,7 +197,7 @@
                 };
           } // lib.optionalAttrs isDarwin {
             ios = mkCommonShell {
-              name = "readest-ios";
+              name = "luminaread-ios";
               extraNativeBuildInputs = [ pkgs.cocoapods ];
             };
           };

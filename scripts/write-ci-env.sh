@@ -4,7 +4,7 @@ set -euo pipefail
 # Shared CI environment writer for verify and build jobs.
 # Keeps all optional OAuth / backend build vars consistent across every OS target.
 
-out_file="${1:-apps/readest-app/.env.local}"
+out_file="${1:-apps/luminaread-app/.env.local}"
 
 {
   echo "NEXT_PUBLIC_SELF_HOSTED=true"

@@ -9,9 +9,9 @@
 // other.
 import { readFileSync } from 'node:fs';
 
-const RUST_PATH = 'apps/readest-app/src-tauri/src/eink_identity.rs';
+const RUST_PATH = 'apps/luminaread-app/src-tauri/src/eink_identity.rs';
 const KOTLIN_PATH =
-  'apps/readest-app/src-tauri/plugins/tauri-plugin-webview-upgrade/android/src/main/java/com/readest/webview_upgrade/EinkIdentity.kt';
+  'apps/luminaread-app/src-tauri/plugins/tauri-plugin-webview-upgrade/android/src/main/java/com/readest/webview_upgrade/EinkIdentity.kt';
 
 const LISTS = ['EINK_MANUFACTURERS', 'EINK_MODELS', 'EINK_AMBIGUOUS_MODELS'];
 

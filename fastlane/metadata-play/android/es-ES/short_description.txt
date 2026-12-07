@@ -1,1 +1,0 @@
-../../../metadata/android/es-ES/short_description.txt

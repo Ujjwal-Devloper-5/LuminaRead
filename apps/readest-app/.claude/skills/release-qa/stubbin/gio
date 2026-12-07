@@ -1,2 +1,0 @@
-#!/bin/bash
-echo "$(date +%T) gio $*" >> "$QA_DIR/portal.log"

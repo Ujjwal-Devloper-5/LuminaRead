@@ -17,9 +17,9 @@ Thank you for contributing to **LuminaRead**!
 git clone --recursive https://github.com/Ujjwal-Devloper-5/LuminaRead.git
 cd LuminaRead
 
-cp apps/readest-app/.env.local.example apps/readest-app/.env.local
+cp apps/luminaread-app/.env.local.example apps/luminaread-app/.env.local
 pnpm install
-pnpm --filter @readest/readest-app setup-vendors
+pnpm --filter @luminaread/app setup-vendors
 ```
 
 ### Development
@@ -33,13 +33,13 @@ pnpm dev-web
 
 # Production builds
 pnpm tauri build
-pnpm --filter @readest/readest-app build-web
+pnpm --filter @luminaread/app build-web
 ```
 
 ### Android & iOS Builds
 
 ```bash
-# Android APK (from apps/readest-app)
+# Android APK (from apps/luminaread-app)
 pnpm tauri android build
 
 # iOS / iPadOS (macOS + Xcode)
@@ -51,8 +51,8 @@ pnpm tauri ios build
 All pull requests and pushes to `main` are automatically verified by [ci-cd.yml](.github/workflows/ci-cd.yml):
 
 ```bash
-pnpm --filter @readest/readest-app lint
-pnpm --filter @readest/readest-app test:pr:web:unit
-pnpm --filter @readest/readest-app test:extension
-cd apps/readest-app/src-tauri && cargo fmt --check && cargo test -p Readest --lib
+pnpm --filter @luminaread/app lint
+pnpm --filter @luminaread/app test:pr:web:unit
+pnpm --filter @luminaread/app test:extension
+cd apps/luminaread-app/src-tauri && cargo fmt --check && cargo test -p LuminaRead --lib
 ```

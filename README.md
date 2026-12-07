@@ -154,7 +154,7 @@ LuminaRead ships configured for **Google Drive-only cloud sync** out of the box 
 
 ### Using Your Own Google Cloud OAuth Client (Optional)
 
-All environment variables are documented in [`apps/readest-app/.env.local.example`](./apps/readest-app/.env.local.example) and supported in both local builds and GitHub Actions (`vars.*` / `secrets.*`):
+All environment variables are documented in [`apps/luminaread-app/.env.local.example`](./apps/luminaread-app/.env.local.example) and supported in both local builds and GitHub Actions (`vars.*` / `secrets.*`):
 
 | Variable | Default in CI/CD | Purpose |
 | :--- | :--- | :--- |
@@ -164,7 +164,7 @@ All environment variables are documented in [`apps/readest-app/.env.local.exampl
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | *(optional)* | Custom Google iOS-type OAuth Client ID (Desktop/Android/iOS PKCE) |
 | `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID` | *(optional)* | Custom Google Web OAuth Client ID (for self-hosted web deployments) |
 
-Whenever `NEXT_PUBLIC_GOOGLE_CLIENT_ID` changes, [`scripts/sync-oauth-schemes.mjs`](./apps/readest-app/scripts/sync-oauth-schemes.mjs) automatically updates the native deep-link URL schemes for Android, macOS, iOS, and desktop Tauri targets before building.
+Whenever `NEXT_PUBLIC_GOOGLE_CLIENT_ID` changes, [`scripts/sync-oauth-schemes.mjs`](./apps/luminaread-app/scripts/sync-oauth-schemes.mjs) automatically updates the native deep-link URL schemes for Android, macOS, iOS, and desktop Tauri targets before building.
 
 ---
 
@@ -181,11 +181,11 @@ flowchart LR
 
 | Layer | Technology | Location |
 | :--- | :--- | :--- |
-| Frontend Application | Next.js 16, React 19, TypeScript, Tailwind CSS | [`apps/readest-app/`](./apps/readest-app/) |
-| Native Runtime &amp; Plugins | Tauri v2, Rust, CEF (Linux), WebKit (Apple), Android NDK | [`apps/readest-app/src-tauri/`](./apps/readest-app/src-tauri/) |
+| Frontend Application | Next.js 16, React 19, TypeScript, Tailwind CSS | [`apps/luminaread-app/`](./apps/luminaread-app/) |
+| Native Runtime &amp; Plugins | Tauri v2, Rust, CEF (Linux), WebKit (Apple), Android NDK | [`apps/luminaread-app/src-tauri/`](./apps/luminaread-app/src-tauri/) |
 | Rendering Core | `foliate-js`, PDF.js, SimpleCC (Traditional/Simplified) | [`packages/foliate-js/`](./packages/foliate-js/) |
 | CI/CD Release Pipeline | GitHub Actions 6-platform matrix &amp; verification gate | [`.github/workflows/ci-cd.yml`](./.github/workflows/ci-cd.yml) |
-| Technical Deep-Dives | Architecture, code layout, and test harness guides | [`architecture.md`](./apps/readest-app/docs/architecture.md) · [`code-layout.md`](./apps/readest-app/docs/code-layout.md) · [`testing.md`](./apps/readest-app/docs/testing.md) |
+| Technical Deep-Dives | Architecture, code layout, and test harness guides | [`architecture.md`](./apps/luminaread-app/docs/architecture.md) · [`code-layout.md`](./apps/luminaread-app/docs/code-layout.md) · [`testing.md`](./apps/luminaread-app/docs/testing.md) |
 
 ---
 
@@ -203,10 +203,10 @@ flowchart LR
 git clone --recursive https://github.com/Ujjwal-Devloper-5/LuminaRead.git
 cd LuminaRead
 
-cp apps/readest-app/.env.local.example apps/readest-app/.env.local
+cp apps/luminaread-app/.env.local.example apps/luminaread-app/.env.local
 pnpm install
-pnpm --filter @readest/readest-app setup-vendors
-pnpm --filter @readest/readest-app exec node scripts/sync-oauth-schemes.mjs
+pnpm --filter @luminaread/app setup-vendors
+pnpm --filter @luminaread/app exec node scripts/sync-oauth-schemes.mjs
 ```
 
 ```bash
@@ -225,10 +225,10 @@ pnpm tauri build
 Run the full CI verification checks locally before pushing:
 
 ```bash
-pnpm --filter @readest/readest-app lint
-pnpm --filter @readest/readest-app test:pr:web:unit
-pnpm --filter @readest/readest-app test:extension
-cd apps/readest-app/src-tauri && cargo fmt --check && cargo test -p Readest --lib
+pnpm --filter @luminaread/app lint
+pnpm --filter @luminaread/app test:pr:web:unit
+pnpm --filter @luminaread/app test:extension
+cd apps/luminaread-app/src-tauri && cargo fmt --check && cargo test -p LuminaRead --lib
 ```
 
 ---
