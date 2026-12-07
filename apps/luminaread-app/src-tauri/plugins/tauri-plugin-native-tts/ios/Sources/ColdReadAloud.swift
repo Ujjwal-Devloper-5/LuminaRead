@@ -54,14 +54,17 @@ final class ColdReadAloud: NSObject, AVSpeechSynthesizerDelegate {
       (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil))?
         .first(where: { $0.pathExtension.lowercased() == "epub" })
     }
-    let (bookDir, epub): (URL, URL) =
-      if let found = epubIn(primaryDir) {
-        (primaryDir, found)
-      } else if let found = epubIn(legacyDir) {
-        (legacyDir, found)
-      } else {
-        return nil
-      }
+    let bookDir: URL
+    let epub: URL
+    if let found = epubIn(primaryDir) {
+      bookDir = primaryDir
+      epub = found
+    } else if let found = epubIn(legacyDir) {
+      bookDir = legacyDir
+      epub = found
+    } else {
+      return nil
+    }
     self.bookHash = bookHash
     self.title = title
     self.author = author
